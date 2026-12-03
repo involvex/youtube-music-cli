@@ -7,6 +7,11 @@ import { resolveLocalTrackPath } from "../../utils/local-track.ts";
 import { getConfigService } from "../config/config.service.ts";
 import { logger } from "../logger/logger.service.ts";
 import { getMusicService } from "../youtube-music/api.ts";
+import {
+  assertSafeOutboundProxyUrl,
+  fetchSafeOutboundUrl,
+  UnsafeOutboundUrlError,
+} from "./safe-outbound-url.ts";
 
 const AUDIO_MIME: Record<string, string> = {
   ".mp3": "audio/mpeg",
@@ -105,7 +110,17 @@ async function proxyRemoteUrl(
     headers.Range = req.headers.range;
   }
 
-  const upstream = await fetch(remoteUrl, { headers, redirect: "follow" });
+  let upstream: Response;
+  try {
+    upstream = await fetchSafeOutboundUrl(remoteUrl, { headers });
+  } catch (error) {
+    if (error instanceof UnsafeOutboundUrlError) {
+      sendJsonError(res, 400, error.message);
+      return;
+    }
+    throw error;
+  }
+
   if (!upstream.ok && upstream.status !== 206) {
     sendJsonError(
       res,
@@ -227,18 +242,19 @@ export async function handleWebAudioRequest(
     }
 
     if (streamUrlParam) {
-      let parsed: URL;
-      try {
-        parsed = new URL(streamUrlParam);
-      } catch {
-        sendJsonError(res, 400, "Invalid stream url");
-        return true;
-      }
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-        sendJsonError(res, 400, "Only http(s) stream urls allowed");
-        return true;
-      }
       if (req.method === "HEAD") {
+        try {
+          await assertSafeOutboundProxyUrl(streamUrlParam);
+        } catch (error) {
+          sendJsonError(
+            res,
+            400,
+            error instanceof UnsafeOutboundUrlError
+              ? error.message
+              : "Invalid stream url",
+          );
+          return true;
+        }
         res.writeHead(200, {
           "Content-Type": "audio/mpeg",
           "Cache-Control": "no-store",
@@ -246,7 +262,7 @@ export async function handleWebAudioRequest(
         res.end();
         return true;
       }
-      await proxyRemoteUrl(parsed.toString(), req, res);
+      await proxyRemoteUrl(streamUrlParam, req, res);
       return true;
     }
 
