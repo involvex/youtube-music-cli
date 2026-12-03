@@ -1,3 +1,13 @@
+## [0.3.14](https://github.com/involvex/youtube-music-cli/compare/v0.3.13...v0.3.14) (2026-12-03)
+
+### Bug Fixes
+
+- **fmt:** ignore plugins and scoop-bucket submodules ([683fafa](https://github.com/involvex/youtube-music-cli/commit/683fafa6afd6f6a7bed7ae57bb8a01dc6feba8de))
+
+### Features
+
+- **auth:** refresh OAuth in-session and report playlist sync diffs ([#98](https://github.com/involvex/youtube-music-cli/issues/98)) ([1e7429a](https://github.com/involvex/youtube-music-cli/commit/1e7429af3bc7e1e2bc5c813d9e489a1d66df620d))
+
 ## [0.3.13](https://github.com/involvex/youtube-music-cli/compare/v0.3.12...v0.3.13) (2026-11-25)
 
 ### Features
