@@ -191,6 +191,7 @@ class DownloadService {
 
   /**
    * Resolve a CLI/input token as a video id, YouTube URL, or saved local playlist id.
+   * Local playlists are checked first so playlist ids never hit getTrack / the network.
    */
   async resolveDownloadInput(input: string): Promise<DownloadTarget> {
     const trimmed = input.trim();
@@ -198,15 +199,15 @@ class DownloadService {
       throw new Error("Provide a video id, YouTube URL, or saved playlist id.");
     }
 
-    const track = await this.musicService.getTrack(trimmed);
-    if (track) {
-      return { name: track.title, tracks: [track] };
-    }
-
     const playlists = this.config.get("playlists") ?? [];
     const playlist = playlists.find(row => row.playlistId === trimmed);
     if (playlist) {
       return this.resolvePlaylistTarget(playlist);
+    }
+
+    const track = await this.musicService.getTrack(trimmed);
+    if (track) {
+      return { name: track.title, tracks: [track] };
     }
 
     throw new Error(
