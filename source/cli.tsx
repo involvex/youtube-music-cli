@@ -1218,13 +1218,14 @@ Examples:
           },
         );
 
+        const diffSummary = `+${result.added}/-${result.removed}/=${result.unchanged}`;
         if (result.wasUpdated) {
           console.log(
-            `\n✓ Updated playlist "${result.playlistName}" (${result.trackCount} tracks)`,
+            `\n✓ Updated playlist "${result.playlistName}" (${result.trackCount} tracks; ${diffSummary})`,
           );
         } else {
           console.log(
-            `\n✓ Synced playlist "${result.playlistName}" (${result.trackCount} tracks)`,
+            `\n✓ Synced playlist "${result.playlistName}" (${result.trackCount} tracks; ${diffSummary})`,
           );
         }
         console.log("Saved to local config.");

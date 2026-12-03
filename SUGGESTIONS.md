@@ -71,7 +71,7 @@ This document tracks potential features, enhancements, and improvements for yout
 - Implemented **Playlist Creation & Management** - Create, edit, and delete playlists within the TUI
 - Implemented **Playlist Import** - Import playlists from Spotify and YouTube
 - Implemented **Playlist Export** - Export playlists to JSON and M3U8 formats
-- Implemented **Playlist Sync (pull)** - `ymc sync` pulls a YouTube Music playlist into local config
+- Implemented **Playlist Sync (pull)** - `ymc sync` pulls a YouTube Music playlist into local config and reports added/removed/unchanged track counts
 - Planned **Playlist Sync (two-way)** - Push local playlist changes back to YouTube Music with conflict handling
 - Implemented **Smart Playlists** - History-based auto-playlists (top week/all-time, rediscover, top artist deep dive with catalog enrichment) with refresh in Ink/immersive/CLI
 
@@ -205,7 +205,7 @@ This document tracks potential features, enhancements, and improvements for yout
 - Implemented **Synchronized Lyrics** - Word-level karaoke timing via native Musixmatch richsync client (persisted token, captcha retry, cookie handling) with LRCLIB line-synced fallback
 - Implemented **Adblock Plugin** - Block ads and sponsored content via audio URL transformation
 - Planned **OS Credential Manager Integration** - Store secrets in macOS Keychain, Windows Credential Manager, or libsecret
-- Planned **Token Refresh** - Automatically refresh expired YouTube session tokens without requiring re-login
+- Implemented **Token Refresh** - Background OAuth access-token refresh while TUI / immersive / web are open; cookie sessions skipped; transient failures keep credentials
 - Partial **Global Keyboard Shortcuts** - Immersive mode has global hotkeys; system-wide media keys on all platforms not implemented
 - Planned **tmux Status Line** - Show currently playing track in the tmux status bar
 - Planned **MCP Server Mode** - Expose search/playback/queue as Model Context Protocol tools for AI assistants (reuses LLM tool executor)
@@ -377,4 +377,4 @@ Want to work on any of these? Check our [Contributing Guide](CONTRIBUTING.md) an
 - **[Stable] Smart Playlists** - Deterministic history rules materialize into local `config.playlists` (`ymc smart-playlist`, Ctrl+Shift+M, immersive Library).
 - **[Stable] Discovery Queue** - History-seeded endless radio with suggestion refill for artist/mood/genre/album seeds (`ymc discover`).
 - **[Stable] Downloads enhancement (0.4.0)** - `ymc download`, cancel in-flight batch (Shift+D / Ctrl+C), yt-dlp `--continue` resume for partial sources.
-- **[Next] Session reliability + playlist sync depth** - Background token refresh and pull diffs; two-way YouTube Music writes after that.
+- **[Stable] Session reliability + playlist pull diffs** - Background OAuth token refresh while the app is open; `ymc sync` reports added/removed/unchanged. Two-way YouTube Music writes next.

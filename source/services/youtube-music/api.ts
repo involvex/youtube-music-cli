@@ -187,13 +187,15 @@ async function getClient() {
 
     // Device OAuth (YouTube TV) tokens break YouTube Music (WEB_REMIX) API
     // requests with HTTP 400. Cookie auth is passed at create(); OAuth users
-    // should use `ymc login --cookies-from-browser` instead.
+    // should use `ymc login --cookies-from-browser` instead. Still keep any
+    // stored OAuth tokens fresh in the background for session reliability.
     const authService = getAuthService();
     if (authService.getCachedCredentials()) {
       logger.warn(
         "MusicService",
         "Skipping OAuth session restore for YouTube Music API (use cookie login)",
       );
+      authService.ensureBackgroundTokenRefresh();
     }
   }
   return ytClient;

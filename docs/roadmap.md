@@ -58,13 +58,18 @@ How ideas in `SUGGESTIONS.md` become concrete work, and what to pick up next.
 
 - **Discovery Queue** — History-seeded endless radio (`ymc discover`, Ink home / Suggestions `d`, immersive Library), suggestion-based refill for artist/mood/genre/album radio, and top-artist deep dive enrichment beyond played tracks
 
-## Shipped (0.4.0)
+## Shipped (0.3.12)
 
 - **Downloads Enhancement** — Headless `ymc download`, cancel in-flight batches (Shift+D / Ctrl+C), and yt-dlp `--continue` resume for partial `.source` files
 
-## Active focus (post-0.4.0)
+## Shipped (session reliability batch)
 
-1. **Playlist Sync depth** — Background token refresh and pull diffs first; two-way YouTube Music writes after the session is solid.
+- **Background OAuth refresh** — Interval refresh while TUI / immersive / web run; cookie sessions skipped; transient failures keep credentials; `invalid_grant` signs out
+- **Playlist pull diffs** — `ymc sync` reports added / removed / unchanged track counts after a successful fetch
+
+## Active focus (next)
+
+1. **Playlist Sync (two-way)** — Push local playlist changes back to YouTube Music with conflict handling (after session reliability)
 2. **Download manager UI** — Persisted multi-job queue with reorder (beyond the current single-batch cancel/resume).
 
 ## Toward 1.0.0

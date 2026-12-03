@@ -9,11 +9,20 @@ import { getConfigService } from "../config/config.service.ts";
 import { logger } from "../logger/logger.service.ts";
 import { getMusicService } from "../youtube-music/api.ts";
 
+export interface PlaylistTrackDiff {
+  added: number;
+  removed: number;
+  unchanged: number;
+}
+
 export interface SyncResult {
   playlistId: string;
   playlistName: string;
   trackCount: number;
   wasUpdated: boolean;
+  added: number;
+  removed: number;
+  unchanged: number;
 }
 
 export interface SyncProgress {
@@ -42,6 +51,41 @@ function normalizeYtmPlaylistId(input: string): string {
   }
 
   return trimmed;
+}
+
+export function diffPlaylistTracks(
+  previous: Track[],
+  incoming: Track[],
+): PlaylistTrackDiff {
+  const prevIds = new Set(
+    previous
+      .map(track => track.videoId)
+      .filter((id): id is string => Boolean(id)),
+  );
+  const nextIds = new Set(
+    incoming
+      .map(track => track.videoId)
+      .filter((id): id is string => Boolean(id)),
+  );
+
+  let added = 0;
+  let unchanged = 0;
+  for (const id of nextIds) {
+    if (prevIds.has(id)) {
+      unchanged++;
+    } else {
+      added++;
+    }
+  }
+
+  let removed = 0;
+  for (const id of prevIds) {
+    if (!nextIds.has(id)) {
+      removed++;
+    }
+  }
+
+  return { added, removed, unchanged };
 }
 
 class SyncService {
@@ -105,7 +149,7 @@ class SyncService {
       status: "completed",
       current: playlist.tracks.length,
       total: playlist.tracks.length,
-      message: `Successfully synced "${playlistName}" (${playlist.tracks.length} tracks)`,
+      message: `Successfully synced "${playlistName}" (${playlist.tracks.length} tracks; +${result.added}/-${result.removed}/=${result.unchanged})`,
     });
 
     logger.info("SyncService", "Playlist synced", {
@@ -113,6 +157,9 @@ class SyncService {
       playlistName,
       trackCount: playlist.tracks.length,
       wasUpdated: result.wasUpdated,
+      added: result.added,
+      removed: result.removed,
+      unchanged: result.unchanged,
     });
 
     return result;
@@ -158,24 +205,42 @@ class SyncService {
     );
 
     let wasUpdated = false;
+    let diff: PlaylistTrackDiff;
 
     if (existingIndex >= 0) {
-      // Update existing playlist
+      const previousTracks = existingPlaylists[existingIndex]?.tracks ?? [];
+      diff = diffPlaylistTracks(previousTracks, tracks);
       existingPlaylists[existingIndex] = {
         playlistId,
         name,
         tracks,
       };
       wasUpdated = true;
-      logger.info("SyncService", "Playlist updated", { playlistId, name });
+      logger.info("SyncService", "Playlist updated", {
+        playlistId,
+        name,
+        ...diff,
+      });
     } else {
-      // Add new playlist
+      diff = {
+        added: new Set(
+          tracks
+            .map(track => track.videoId)
+            .filter((id): id is string => Boolean(id)),
+        ).size,
+        removed: 0,
+        unchanged: 0,
+      };
       existingPlaylists.push({
         playlistId,
         name,
         tracks,
       });
-      logger.info("SyncService", "Playlist added", { playlistId, name });
+      logger.info("SyncService", "Playlist added", {
+        playlistId,
+        name,
+        ...diff,
+      });
     }
 
     config.set("playlists", existingPlaylists);
@@ -185,6 +250,9 @@ class SyncService {
       playlistName: name,
       trackCount: tracks.length,
       wasUpdated,
+      added: diff.added,
+      removed: diff.removed,
+      unchanged: diff.unchanged,
     };
   }
 

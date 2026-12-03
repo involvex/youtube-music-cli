@@ -49,7 +49,7 @@ Your support helps keep this project alive and improving!
 
 ## Roadmap
 
-Visit [`SUGGESTIONS.md`](SUGGESTIONS.md) for the backlog and [`docs/roadmap.md`](docs/roadmap.md) for current focus (playlist sync depth). Discovery Queue shipped in 0.3.11; the 0.4.0 batch is downloads enhancement (`ymc download`, cancel, yt-dlp resume).
+Visit [`SUGGESTIONS.md`](SUGGESTIONS.md) for the backlog and [`docs/roadmap.md`](docs/roadmap.md) for current focus (two-way playlist sync). Discovery Queue shipped in 0.3.11; downloads enhancement in 0.3.12; background OAuth refresh and playlist pull diffs are in tree.
 
 ## What's new in 0.1.0
 
