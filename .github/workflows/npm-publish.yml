@@ -60,7 +60,7 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           # Native Linux (runner)
-          bun run compile
+          bun run build:exe
           cp dist/youtube-music-cli dist/youtube-music-cli-linux-x64
           # Cross-compile Linux ARM64 (Raspberry Pi 64-bit / Graviton) + Windows + macOS
           bun build source/cli.tsx --compile --target=bun-linux-arm64 --outfile dist/youtube-music-cli-linux-arm64
