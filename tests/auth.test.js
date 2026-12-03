@@ -360,6 +360,157 @@ test(
   { timeout: 60_000 },
 );
 
+test(
+  "auth: isOAuthInvalidGrantError detects provider rejections",
+  async () => {
+    const { isOAuthInvalidGrantError } =
+      await import("../source/services/auth/auth.service.ts");
+
+    expect(isOAuthInvalidGrantError(new Error("invalid_grant"))).toBe(true);
+    expect(
+      isOAuthInvalidGrantError(new Error("Token has been expired or revoked")),
+    ).toBe(true);
+    expect(isOAuthInvalidGrantError(new Error("ECONNRESET"))).toBe(false);
+  },
+  { timeout: 60_000 },
+);
+
+test(
+  "auth: refreshOAuthTokens skips cookie sessions and leaves credentials",
+  async () => {
+    const { getAuthService } =
+      await import("../source/services/auth/auth.service.ts");
+    const authService = getAuthService();
+
+    authService.saveCredentials({
+      schemaVersion: 1,
+      method: "cookie",
+      cookie: "SID=refresh-skip",
+      signedInAt: new Date().toISOString(),
+    });
+
+    try {
+      const fakeInnertube = {
+        session: {
+          oauth: {
+            shouldRefreshToken: () => true,
+            setTokens: () => {
+              throw new Error("should not set tokens for cookie auth");
+            },
+            refreshAccessToken: async () => {
+              throw new Error("should not refresh for cookie auth");
+            },
+          },
+        },
+      };
+
+      const result = await authService.refreshOAuthTokens(fakeInnertube);
+      expect(result).toEqual({ refreshed: false, reason: "cookie" });
+      expect(authService.getCookie()).toBe("SID=refresh-skip");
+      expect(authService.isBackgroundTokenRefreshActive()).toBe(false);
+    } finally {
+      await authService.signOut();
+    }
+  },
+  { timeout: 60_000 },
+);
+
+test(
+  "auth: refreshOAuthTokens keeps credentials on transient failure",
+  async () => {
+    const { getAuthService } =
+      await import("../source/services/auth/auth.service.ts");
+    const authService = getAuthService();
+
+    authService.saveCredentials({
+      schemaVersion: 1,
+      method: "oauth2",
+      tokens: {
+        ...sampleTokens,
+        expiry_date: new Date(Date.now() - 60_000).toISOString(),
+      },
+      signedInAt: new Date().toISOString(),
+      accountName: "Transient User",
+    });
+
+    try {
+      const fakeInnertube = {
+        session: {
+          oauth: {
+            shouldRefreshToken: () => true,
+            setTokens() {},
+            async refreshAccessToken() {
+              throw new Error("ECONNRESET");
+            },
+            oauth2_tokens: null,
+          },
+        },
+      };
+
+      const result = await authService.refreshOAuthTokens(fakeInnertube);
+      expect(result).toEqual({
+        refreshed: false,
+        reason: "transient_error",
+      });
+      expect(authService.getStatus().loggedIn).toBe(true);
+      expect(authService.getStatus().accountName).toBe("Transient User");
+      expect(authService.getCachedCredentials()?.access_token).toBe(
+        "test-access-token",
+      );
+    } finally {
+      authService.stopBackgroundTokenRefresh();
+      // Avoid network revoke: clear via cookie rewrite + local signOut
+      authService.saveCredentials({
+        schemaVersion: 1,
+        method: "cookie",
+        cookie: "SID=cleanup",
+        signedInAt: new Date().toISOString(),
+      });
+      await authService.signOut();
+    }
+  },
+  { timeout: 60_000 },
+);
+
+test(
+  "auth: ensureBackgroundTokenRefresh arms for OAuth and skips cookies",
+  async () => {
+    const { getAuthService, DEFAULT_OAUTH_REFRESH_INTERVAL_MS } =
+      await import("../source/services/auth/auth.service.ts");
+    const authService = getAuthService();
+
+    authService.saveCredentials({
+      schemaVersion: 1,
+      method: "cookie",
+      cookie: "SID=no-bg",
+      signedInAt: new Date().toISOString(),
+    });
+    authService.ensureBackgroundTokenRefresh(1000);
+    expect(authService.isBackgroundTokenRefreshActive()).toBe(false);
+
+    authService.saveCredentials({
+      schemaVersion: 1,
+      method: "oauth2",
+      tokens: sampleTokens,
+      signedInAt: new Date().toISOString(),
+    });
+    authService.ensureBackgroundTokenRefresh(DEFAULT_OAUTH_REFRESH_INTERVAL_MS);
+    expect(authService.isBackgroundTokenRefreshActive()).toBe(true);
+
+    authService.stopBackgroundTokenRefresh();
+    expect(authService.isBackgroundTokenRefreshActive()).toBe(false);
+
+    authService.saveCredentials({
+      schemaVersion: 1,
+      method: "cookie",
+      cookie: "SID=cleanup",
+      signedInAt: new Date().toISOString(),
+    });
+    await authService.signOut();
+  },
+  { timeout: 60_000 },
+);
+
 test("auth: OAuth sessions are rejected for the account library with a cookie hint", async () => {
   const { getAuthService, OAUTH_UNSUPPORTED_MESSAGE } =
     await import("../source/services/auth/auth.service.ts");

@@ -25,6 +25,30 @@ import { parseBrowserCookies, parseCookiesFile } from "./cookie-utils.ts";
 const CREDENTIALS_FILE = `${CONFIG_DIR}/credentials.json`;
 const SCHEMA_VERSION = 1;
 const OAUTH_STEP_TIMEOUT_MS = 45_000;
+/** How often to refresh a live OAuth access token while the process is open. */
+export const DEFAULT_OAUTH_REFRESH_INTERVAL_MS = 15 * 60 * 1000;
+
+export type RefreshOAuthResult =
+  | { refreshed: true }
+  | {
+      refreshed: false;
+      reason:
+        | "cookie"
+        | "no_tokens"
+        | "not_needed"
+        | "transient_error"
+        | "invalid_grant";
+    };
+
+export function isOAuthInvalidGrantError(error: unknown): boolean {
+  const message = formatError(error).toLowerCase();
+  return (
+    message.includes("invalid_grant") ||
+    message.includes("invalid grant") ||
+    message.includes("token has been expired or revoked") ||
+    (message.includes("refresh") && message.includes("revoked"))
+  );
+}
 
 type DeviceAndUserCode = {
   device_code: string;
@@ -169,6 +193,10 @@ export function parseCredentialsFileContent(
 class AuthService {
   private credentials: AuthCredentials | null = null;
   private loading = false;
+  private refreshTimer: ReturnType<typeof setInterval> | null = null;
+  private refreshClient: Innertube | null = null;
+  private refreshInFlight = false;
+  private refreshIntervalMs = DEFAULT_OAUTH_REFRESH_INTERVAL_MS;
 
   constructor() {
     this.credentials = this.loadCredentials();
@@ -370,6 +398,8 @@ class AuthService {
   }
 
   async signOut(innertube?: Innertube): Promise<boolean> {
+    this.stopBackgroundTokenRefresh();
+
     try {
       if (this.credentials?.method === "oauth2" && this.credentials.tokens) {
         if (innertube) {
@@ -402,6 +432,68 @@ class AuthService {
     }
   }
 
+  /**
+   * Refresh OAuth access tokens when needed. Cookie sessions are ignored.
+   * Transient network errors do not clear credentials; invalid_grant does
+   * not clear them here either — callers decide whether to sign out.
+   */
+  async refreshOAuthTokens(
+    innertube: Innertube,
+    options: { force?: boolean } = {},
+  ): Promise<RefreshOAuthResult> {
+    if (this.credentials?.method === "cookie") {
+      return { refreshed: false, reason: "cookie" };
+    }
+
+    const tokens = this.getCachedCredentials();
+    if (!tokens) {
+      return { refreshed: false, reason: "no_tokens" };
+    }
+
+    const expiryMs = tokens.expiry_date
+      ? new Date(tokens.expiry_date).getTime()
+      : 0;
+    const isExpiryValid = !isNaN(expiryMs) && expiryMs > 0;
+    const needsRefresh =
+      options.force === true ||
+      innertube.session.oauth.shouldRefreshToken() ||
+      (isExpiryValid && expiryMs < Date.now());
+
+    if (!needsRefresh) {
+      return { refreshed: false, reason: "not_needed" };
+    }
+
+    try {
+      innertube.session.oauth.setTokens(tokens);
+      await innertube.session.oauth.refreshAccessToken();
+      const newTokens = innertube.session.oauth.oauth2_tokens;
+      if (newTokens) {
+        this.saveCredentials({
+          schemaVersion: SCHEMA_VERSION,
+          method: "oauth2",
+          tokens: newTokens,
+          signedInAt: this.credentials?.signedInAt ?? "",
+          accountName: this.credentials?.accountName,
+        });
+        logger.info("AuthService", "OAuth access token refreshed");
+        return { refreshed: true };
+      }
+      return { refreshed: false, reason: "not_needed" };
+    } catch (error) {
+      if (isOAuthInvalidGrantError(error)) {
+        logger.warn("AuthService", "OAuth refresh rejected by provider", {
+          error: formatError(error),
+        });
+        return { refreshed: false, reason: "invalid_grant" };
+      }
+
+      logger.warn("AuthService", "OAuth refresh failed (transient)", {
+        error: formatError(error),
+      });
+      return { refreshed: false, reason: "transient_error" };
+    }
+  }
+
   async restoreSession(innertube: Innertube): Promise<boolean> {
     // Cookie auth doesn't need session restoration — cookie is passed
     // directly to Innertube.create() elsewhere
@@ -416,45 +508,149 @@ class AuthService {
     }
 
     try {
-      const expiryMs = tokens.expiry_date
-        ? new Date(tokens.expiry_date).getTime()
-        : 0;
-      const isExpiryValid = !isNaN(expiryMs) && expiryMs > 0;
-      if (
-        innertube.session.oauth.shouldRefreshToken() ||
-        (isExpiryValid && expiryMs < Date.now())
-      ) {
-        innertube.session.oauth.setTokens(tokens);
-        await innertube.session.oauth.refreshAccessToken();
-        const newTokens = innertube.session.oauth.oauth2_tokens;
-        if (newTokens) {
-          this.saveCredentials({
-            schemaVersion: SCHEMA_VERSION,
-            method: "oauth2",
-            tokens: newTokens,
-            signedInAt: this.credentials?.signedInAt ?? "",
-            accountName: this.credentials?.accountName,
-          });
+      const refreshResult = await this.refreshOAuthTokens(innertube);
+
+      if (!refreshResult.refreshed) {
+        if (refreshResult.reason === "invalid_grant") {
+          try {
+            await this.signOut(innertube);
+          } catch (signOutError) {
+            logger.warn("AuthService", "Cleanup sign-out also failed", {
+              error: formatError(signOutError),
+            });
+          }
+          return false;
         }
-      } else {
+
+        if (refreshResult.reason === "transient_error") {
+          logger.warn(
+            "AuthService",
+            "Session restore deferred after transient refresh error",
+          );
+          return false;
+        }
+
         await innertube.session.signIn(tokens);
       }
 
+      this.startBackgroundTokenRefresh(innertube);
       logger.info("AuthService", "Session restored successfully");
       return true;
     } catch (error) {
       logger.warn("AuthService", "Session restore failed", {
         error: formatError(error),
       });
-      try {
-        await this.signOut(innertube);
-      } catch (signOutError) {
-        logger.warn("AuthService", "Cleanup sign-out also failed", {
-          error: formatError(signOutError),
-        });
+      if (isOAuthInvalidGrantError(error)) {
+        try {
+          await this.signOut(innertube);
+        } catch (signOutError) {
+          logger.warn("AuthService", "Cleanup sign-out also failed", {
+            error: formatError(signOutError),
+          });
+        }
       }
       return false;
     }
+  }
+
+  /**
+   * Keep OAuth tokens fresh for long-running TUI / web / immersive sessions.
+   * No-op for cookie auth. Reuses `innertube` when provided so ticks do not
+   * spawn a second client.
+   */
+  startBackgroundTokenRefresh(
+    innertube?: Innertube,
+    intervalMs: number = DEFAULT_OAUTH_REFRESH_INTERVAL_MS,
+  ): void {
+    if (this.credentials?.method !== "oauth2") {
+      return;
+    }
+
+    if (!this.getCachedCredentials()) {
+      return;
+    }
+
+    if (innertube) {
+      this.refreshClient = innertube;
+    }
+
+    this.refreshIntervalMs = intervalMs;
+
+    if (this.refreshTimer) {
+      return;
+    }
+
+    this.refreshTimer = setInterval(() => {
+      void this.tickBackgroundRefresh();
+    }, this.refreshIntervalMs);
+
+    if (
+      typeof this.refreshTimer === "object" &&
+      this.refreshTimer !== null &&
+      "unref" in this.refreshTimer &&
+      typeof this.refreshTimer.unref === "function"
+    ) {
+      this.refreshTimer.unref();
+    }
+
+    logger.info("AuthService", "Background OAuth refresh started", {
+      intervalMs: this.refreshIntervalMs,
+    });
+  }
+
+  stopBackgroundTokenRefresh(): void {
+    if (this.refreshTimer) {
+      clearInterval(this.refreshTimer);
+      this.refreshTimer = null;
+    }
+    this.refreshClient = null;
+    this.refreshInFlight = false;
+  }
+
+  /** Start refresh when OAuth credentials exist (cookie sessions skipped). */
+  ensureBackgroundTokenRefresh(
+    intervalMs: number = DEFAULT_OAUTH_REFRESH_INTERVAL_MS,
+  ): void {
+    if (this.credentials?.method !== "oauth2") {
+      return;
+    }
+    this.startBackgroundTokenRefresh(undefined, intervalMs);
+  }
+
+  private async tickBackgroundRefresh(): Promise<void> {
+    if (this.credentials?.method !== "oauth2") {
+      this.stopBackgroundTokenRefresh();
+      return;
+    }
+
+    if (this.refreshInFlight) {
+      return;
+    }
+
+    this.refreshInFlight = true;
+    try {
+      let client = this.refreshClient;
+      if (!client) {
+        client = await Innertube.create();
+        this.refreshClient = client;
+      }
+
+      const result = await this.refreshOAuthTokens(client);
+      if (!result.refreshed && result.reason === "invalid_grant") {
+        await this.signOut(client);
+      }
+    } catch (error) {
+      logger.warn("AuthService", "Background OAuth refresh tick failed", {
+        error: formatError(error),
+      });
+    } finally {
+      this.refreshInFlight = false;
+    }
+  }
+
+  /** Test helper: whether a background refresh interval is armed. */
+  isBackgroundTokenRefreshActive(): boolean {
+    return this.refreshTimer !== null;
   }
 
   async signInWithCookie(cookie: string): Promise<{

@@ -257,6 +257,7 @@ export async function startImmersiveApp(
   const { maybeRefreshSmartPlaylistsOnLaunch } =
     await import("../services/smart-playlist/smart-playlist-boot.ts");
   maybeRefreshSmartPlaylistsOnLaunch();
+  getAuthService().ensureBackgroundTokenRefresh();
   const playerService = getPlayerService();
   const musicService = getMusicService();
   const favoritesManager = getFavoritesManager();

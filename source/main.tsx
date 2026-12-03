@@ -77,7 +77,8 @@ function Initializer({
           await import("./services/auth/auth.service.ts");
         const authService = getAuthService();
         if (authService.getStatus().loggedIn) {
-          // Client will be created with auth when first used
+          // Keep OAuth access tokens fresh for long-running TUI sessions.
+          authService.ensureBackgroundTokenRefresh();
         }
       } catch {
         // Non-fatal
