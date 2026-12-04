@@ -19,6 +19,7 @@ export default function ShortcutsBar() {
   const { theme } = useTheme();
   const { state: navState } = useNavigation();
   const radioView = navState.currentView === VIEW.RADIO;
+  const playlistsView = navState.currentView === VIEW.PLAYLISTS;
   const {
     state: playerState,
     pause,
@@ -97,10 +98,14 @@ export default function ShortcutsBar() {
     flash("shuffle");
     toggleShuffle();
   });
-  useKeyBinding(radioView ? [] : resolveKeybinding("REPEAT"), () => {
-    flash("repeat");
-    toggleRepeat();
-  });
+  // Playlists view owns `r` for rename; radio owns it for station search.
+  useKeyBinding(
+    radioView || playlistsView ? [] : resolveKeybinding("REPEAT"),
+    () => {
+      flash("repeat");
+      toggleRepeat();
+    },
+  );
   useKeyBinding(resolveKeybinding("AUTOPLAY_TOGGLE"), () => {
     flash("autoplay");
     toggleAutoplay();

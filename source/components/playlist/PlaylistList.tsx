@@ -1,9 +1,8 @@
 // Playlist list component
-import { Box, Text } from "ink";
-import TextInput from "ink-text-input";
+import { Box, Text, useInput } from "ink";
 import { useCallback, useMemo, useState } from "react";
 
-import { useKeyBinding } from "../../hooks/useKeyboard.ts";
+import { isEscapeKey, useKeyBinding } from "../../hooks/useKeyboard.ts";
 import { useKeyboardBlocker } from "../../hooks/useKeyboardBlocker.tsx";
 import { useNavigation } from "../../hooks/useNavigation.ts";
 import { usePlayer } from "../../hooks/usePlayer.ts";
@@ -17,7 +16,7 @@ import { resolveKeybinding } from "../../utils/keybinding-resolver.ts";
 
 export default function PlaylistList() {
   const { theme } = useTheme();
-  const { play, setQueue, startRadio, addToQueue, playNext } = usePlayer();
+  const { playQueue, startRadio, addToQueue, playNext } = usePlayer();
   const { dispatch } = useNavigation();
   const { columns, rows } = useTerminalSize();
   const downloadService = getDownloadService();
@@ -32,11 +31,13 @@ export default function PlaylistList() {
   const [downloadStatus, setDownloadStatus] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const [radioStatus, setRadioStatus] = useState<string | null>(null);
+  const [playStatus, setPlayStatus] = useState<string | null>(null);
   const [viewingPlaylistId, setViewingPlaylistId] = useState<string | null>(
     null,
   );
   const [trackIndex, setTrackIndex] = useState(0);
-  useKeyboardBlocker(renamingPlaylistId !== null);
+  const isRenaming = renamingPlaylistId !== null;
+  useKeyboardBlocker(isRenaming);
 
   const selectedPlaylist = playlists[selectedIndex];
   const selectedTracks = useMemo(
@@ -50,22 +51,24 @@ export default function PlaylistList() {
     viewingPlaylistId === selectedPlaylist?.playlistId;
 
   const handleCreate = useCallback(() => {
-    if (viewingTracks) return;
+    if (viewingTracks || isRenaming) return;
     const name = `Playlist ${playlists.length + 1}`;
     const playlist = createPlaylist(name);
     setLastCreated(playlist.name);
     setSelectedIndex(playlists.length);
-  }, [createPlaylist, playlists.length, viewingTracks]);
+  }, [createPlaylist, isRenaming, playlists.length, viewingTracks]);
 
   const navigateUp = useCallback(() => {
+    if (isRenaming) return;
     if (viewingTracks) {
       setTrackIndex(prev => Math.max(0, prev - 1));
       return;
     }
     setSelectedIndex(prev => Math.max(0, prev - 1));
-  }, [viewingTracks]);
+  }, [isRenaming, viewingTracks]);
 
   const navigateDown = useCallback(() => {
+    if (isRenaming) return;
     if (viewingTracks) {
       setTrackIndex(prev =>
         Math.min(
@@ -78,31 +81,27 @@ export default function PlaylistList() {
     setSelectedIndex(prev =>
       Math.min(playlists.length === 0 ? 0 : playlists.length - 1, prev + 1),
     );
-  }, [playlists.length, viewingTracks, selectedTracks.length]);
+  }, [isRenaming, playlists.length, viewingTracks, selectedTracks.length]);
 
   const startPlaylist = useCallback(() => {
-    if (renamingPlaylistId || viewingTracks) return;
+    if (isRenaming || viewingTracks) return;
     const playlist = playlists[selectedIndex];
-    if (!playlist || playlist.tracks.length === 0) return;
-    setQueue([...playlist.tracks]);
+    if (!playlist) return;
+    if (playlist.tracks.length === 0) {
+      setPlayStatus(`"${playlist.name}" has no tracks.`);
+      return;
+    }
     const firstTrack = playlist.tracks[0];
     if (!firstTrack) return;
-    play(firstTrack);
-  }, [
-    play,
-    playlists,
-    selectedIndex,
-    renamingPlaylistId,
-    setQueue,
-    viewingTracks,
-  ]);
+    setPlayStatus(`Playing "${playlist.name}"`);
+    playQueue([...playlist.tracks], firstTrack, 0);
+  }, [playQueue, playlists, selectedIndex, isRenaming, viewingTracks]);
 
   const playSelectedTrack = useCallback(() => {
     const track = selectedTracks[trackIndex];
     if (!track || !selectedPlaylist) return;
-    setQueue([...selectedTracks]);
-    play(track);
-  }, [play, selectedPlaylist, selectedTracks, setQueue, trackIndex]);
+    playQueue([...selectedTracks], track, trackIndex);
+  }, [playQueue, selectedPlaylist, selectedTracks, trackIndex]);
 
   const enqueueSelectedTrack = useCallback(() => {
     const track = selectedTracks[trackIndex];
@@ -118,7 +117,7 @@ export default function PlaylistList() {
 
   const toggleTrackList = useCallback(() => {
     const playlist = playlists[selectedIndex];
-    if (!playlist || renamingPlaylistId) return;
+    if (!playlist || isRenaming) return;
     if (viewingTracks) {
       setViewingPlaylistId(null);
       setTrackIndex(0);
@@ -130,20 +129,21 @@ export default function PlaylistList() {
     }
     setViewingPlaylistId(playlist.playlistId);
     setTrackIndex(0);
-  }, [playlists, renamingPlaylistId, selectedIndex, viewingTracks]);
+  }, [isRenaming, playlists, selectedIndex, viewingTracks]);
 
   const selectCurrent = useCallback(() => {
+    if (isRenaming) return;
     if (viewingTracks) {
       playSelectedTrack();
       return;
     }
     startPlaylist();
-  }, [playSelectedTrack, startPlaylist, viewingTracks]);
+  }, [isRenaming, playSelectedTrack, startPlaylist, viewingTracks]);
 
   // Endless radio-like playback seeded from the selected saved playlist:
   // shuffled playlist queue first, then autoplay extends with related tracks.
   const startPlaylistRadio = useCallback(() => {
-    if (renamingPlaylistId || viewingTracks) return;
+    if (isRenaming || viewingTracks) return;
     const playlist = playlists[selectedIndex];
     if (!playlist) return;
     if (playlist.tracks.length === 0) {
@@ -162,15 +162,15 @@ export default function PlaylistList() {
           : `Could not start radio from "${playlist.name}".`,
       );
     });
-  }, [playlists, selectedIndex, renamingPlaylistId, startRadio, viewingTracks]);
+  }, [playlists, selectedIndex, isRenaming, startRadio, viewingTracks]);
 
   const handleRename = useCallback(() => {
-    if (viewingTracks) return;
+    if (viewingTracks || isRenaming) return;
     const playlist = playlists[selectedIndex];
     if (!playlist) return;
     setRenamingPlaylistId(playlist.playlistId);
     setRenameValue(playlist.name);
-  }, [playlists, selectedIndex, viewingTracks]);
+  }, [isRenaming, playlists, selectedIndex, viewingTracks]);
 
   const handleRenameSubmit = useCallback(
     (value: string) => {
@@ -183,10 +183,14 @@ export default function PlaylistList() {
     [renamePlaylist, renamingPlaylistId, selectedIndex],
   );
 
+  const cancelRename = useCallback(() => {
+    setRenamingPlaylistId(null);
+    setRenameValue("");
+  }, []);
+
   const handleBack = useCallback(() => {
     if (renamingPlaylistId) {
-      setRenamingPlaylistId(null);
-      setRenameValue("");
+      cancelRename();
       return;
     }
     if (viewingTracks) {
@@ -195,24 +199,18 @@ export default function PlaylistList() {
       return;
     }
     dispatch({ category: "GO_BACK" });
-  }, [dispatch, renamingPlaylistId, viewingTracks]);
+  }, [cancelRename, dispatch, renamingPlaylistId, viewingTracks]);
 
   const handleDelete = useCallback(() => {
-    if (renamingPlaylistId || viewingTracks) return;
+    if (isRenaming || viewingTracks) return;
     const playlist = playlists[selectedIndex];
     if (!playlist) return;
     deletePlaylist(playlist.playlistId);
     setSelectedIndex(prev => Math.max(0, prev - 1));
-  }, [
-    deletePlaylist,
-    playlists,
-    renamingPlaylistId,
-    selectedIndex,
-    viewingTracks,
-  ]);
+  }, [deletePlaylist, isRenaming, playlists, selectedIndex, viewingTracks]);
 
   const handleDownload = useCallback(async () => {
-    if (renamingPlaylistId || viewingTracks) return;
+    if (isRenaming || viewingTracks) return;
     if (isDownloading || downloadService.isDownloading()) {
       downloadService.cancel();
       setDownloadStatus("Cancelling download...");
@@ -260,11 +258,37 @@ export default function PlaylistList() {
   }, [
     downloadService,
     isDownloading,
+    isRenaming,
     playlists,
-    renamingPlaylistId,
     selectedIndex,
     viewingTracks,
   ]);
+
+  // Rename typing via Ink useInput (no ink-text-input): avoids a second
+  // focused TextInput + chalk.inverse cursor that can freeze Windows Terminal.
+  useInput(
+    (input, key) => {
+      if (isEscapeKey(input, key)) {
+        cancelRename();
+        return;
+      }
+      if (key.return) {
+        handleRenameSubmit(renameValue);
+        return;
+      }
+      if (key.backspace || key.delete) {
+        setRenameValue(prev => prev.slice(0, -1));
+        return;
+      }
+      if (key.ctrl || key.meta || key.upArrow || key.downArrow || key.tab) {
+        return;
+      }
+      if (input && input.length === 1 && input >= " ") {
+        setRenameValue(prev => prev + input);
+      }
+    },
+    { isActive: isRenaming },
+  );
 
   useKeyBinding(resolveKeybinding("UP"), navigateUp);
   useKeyBinding(resolveKeybinding("DOWN"), navigateDown);
@@ -410,12 +434,15 @@ export default function PlaylistList() {
         >
           {playlists.map((playlist, index) => {
             const isSelected = index === selectedIndex;
-            const isRenaming =
+            const rowIsRenaming =
               renamingPlaylistId === playlist.playlistId && isSelected;
             const rowBackground = isSelected
               ? theme.colors.secondary
               : undefined;
             const trackLabel = `(${playlist.tracks.length} tracks)`;
+            const displayName = rowIsRenaming
+              ? `${renameValue}_`
+              : playlist.name;
 
             return (
               <Box
@@ -433,24 +460,14 @@ export default function PlaylistList() {
                   {String(index + 1).padStart(indexWidth)}.
                 </Text>
                 <Text> </Text>
-                {isRenaming ? (
-                  <TextInput
-                    value={renameValue}
-                    onChange={setRenameValue}
-                    onSubmit={handleRenameSubmit}
-                    placeholder="Playlist name"
-                    focus
-                  />
-                ) : (
-                  <Text
-                    color={
-                      isSelected ? theme.colors.background : theme.colors.text
-                    }
-                    bold={isSelected}
-                  >
-                    {truncate(playlist.name, nameWidth)}
-                  </Text>
-                )}
+                <Text
+                  color={
+                    isSelected ? theme.colors.background : theme.colors.text
+                  }
+                  bold={isSelected}
+                >
+                  {truncate(displayName, nameWidth)}
+                </Text>
                 <Text
                   color={
                     isSelected ? theme.colors.background : theme.colors.dim
@@ -470,18 +487,28 @@ export default function PlaylistList() {
         flexDirection="column"
       >
         <Text color={theme.colors.dim}>
-          <Text color={theme.colors.text}>Enter</Text> to play |{" "}
-          <Text color={theme.colors.text}>t</Text> tracks |{" "}
-          <Text color={theme.colors.text}>m</Text> radio |{" "}
-          <Text color={theme.colors.text}>r</Text> rename |{" "}
-          <Text color={theme.colors.text}>c</Text> create |{" "}
-          <Text color={theme.colors.text}>Shift+D</Text> download |{" "}
-          <Text color={theme.colors.text}>D</Text> delete |{" "}
-          <Text color={theme.colors.text}>Esc</Text> back
+          {isRenaming ? (
+            <>
+              <Text color={theme.colors.text}>Enter</Text> save |{" "}
+              <Text color={theme.colors.text}>Esc</Text> cancel
+            </>
+          ) : (
+            <>
+              <Text color={theme.colors.text}>Enter</Text> to play |{" "}
+              <Text color={theme.colors.text}>t</Text> tracks |{" "}
+              <Text color={theme.colors.text}>m</Text> radio |{" "}
+              <Text color={theme.colors.text}>r</Text> rename |{" "}
+              <Text color={theme.colors.text}>c</Text> create |{" "}
+              <Text color={theme.colors.text}>Shift+D</Text> download |{" "}
+              <Text color={theme.colors.text}>D</Text> delete |{" "}
+              <Text color={theme.colors.text}>Esc</Text> back
+            </>
+          )}
         </Text>
         {lastCreated && (
           <Text color={theme.colors.accent}>Created {lastCreated}</Text>
         )}
+        {playStatus && <Text color={theme.colors.accent}>{playStatus}</Text>}
         {downloadStatus && (
           <Text color={theme.colors.accent}>{downloadStatus}</Text>
         )}

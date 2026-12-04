@@ -75,6 +75,15 @@ export interface SetQueueAction {
   queue: Track[];
 }
 
+/** Set queue and start playback of a track in one reducer step. */
+export interface PlayQueueAction {
+  readonly category: "PLAY_QUEUE";
+  queue: Track[];
+  track: Track;
+  /** Index of `track` in `queue` (defaults to 0). */
+  position?: number;
+}
+
 export interface AddToQueueAction {
   readonly category: "ADD_TO_QUEUE";
   track: Track;

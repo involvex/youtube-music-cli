@@ -267,7 +267,14 @@ function MainLayout() {
   useKeyBinding(resolveKeybinding("ACCOUNT_LIBRARY"), goToAccountLibrary);
   useKeyBinding(resolveKeybinding("DETACH"), handleDetach);
   useKeyBinding(resolveKeybinding("REFRESH_NETWORK"), handleNetworkRefresh);
-  useKeyBinding(resolveKeybinding("RESUME_BACKGROUND"), handleResumeBackground);
+  // Playlists view uses Shift+R-adjacent keys for rename UX; avoid a global
+  // reattach that can hang stdin while that screen is focused.
+  useKeyBinding(
+    navState.currentView === VIEW.PLAYLISTS
+      ? []
+      : resolveKeybinding("RESUME_BACKGROUND"),
+    handleResumeBackground,
+  );
 
   // Register goHome callback for Ctrl+C handling in search view
   useEffect(() => {

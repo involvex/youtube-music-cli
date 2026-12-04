@@ -51,6 +51,15 @@ test("return does not match when Ctrl is held (Ctrl+M separation)", () => {
   );
 });
 
+test("enter/return match linefeed without key.return (Ink \\n → name enter)", () => {
+  // Some terminals deliver Enter as \\n; Ink sets name "enter" and leaves
+  // key.return false — SELECT must still fire.
+  expect(matchKeyBinding("enter", "\n", {})).toBe(true);
+  expect(matchKeyBinding("return", "\n", {})).toBe(true);
+  expect(matchKeyBinding("enter", "\r", {})).toBe(true);
+  expect(matchKeyBinding("return", "\r", { return: true })).toBe(true);
+});
+
 test("delete binding matches delete or backspace", () => {
   expect(matchKeyBinding("delete", "", { delete: true })).toBe(true);
   expect(matchKeyBinding("backspace", "", { backspace: true })).toBe(true);

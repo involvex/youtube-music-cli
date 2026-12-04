@@ -285,6 +285,36 @@ export function playerReducer(
         ),
       };
 
+    case "PLAY_QUEUE": {
+      const position = Math.max(
+        0,
+        Math.min(
+          action.position ?? 0,
+          action.queue.length === 0 ? 0 : action.queue.length - 1,
+        ),
+      );
+      return {
+        ...state,
+        playbackMode: "youtube",
+        currentStation: null,
+        streamNowPlaying: null,
+        mediaSource: null,
+        queue: action.queue,
+        queuePosition: position,
+        explicitQueueLength: action.queue.length,
+        playbackOrder: resolvePlaybackOrder(
+          state.shuffle,
+          action.queue.length,
+          position,
+        ),
+        currentTrack: action.track,
+        isPlaying: true,
+        progress: 0,
+        error: null,
+        playRequestId: state.playRequestId + 1,
+      };
+    }
+
     case "ADD_TO_QUEUE": {
       const newQueue = [...state.queue, action.track];
       const newIndex = newQueue.length - 1;
@@ -538,6 +568,7 @@ type PlayerContextValue = {
   toggleRepeat: () => void;
   toggleAutoplay: () => void;
   setQueue: (queue: Track[]) => void;
+  playQueue: (queue: Track[], track: Track, position?: number) => void;
   addToQueue: (track: Track) => void;
   playNext: (track: Track) => void;
   removeFromQueue: (index: number) => void;
@@ -691,6 +722,19 @@ function PlayerManager() {
       }
 
       if (event.ipcDisconnected) {
+        // Killing the previous mpv during a track transition often drops the
+        // pipe; do not clear isPlaying or the new playRequestId aborts.
+        if (
+          isAdvancingRef.current ||
+          loadingStartedAtRef.current > 0 ||
+          Date.now() < advanceGraceUntilRef.current
+        ) {
+          logger.debug(
+            "PlayerManager",
+            "Ignoring IPC disconnect during track transition",
+          );
+          return;
+        }
         void attemptIpcRecover();
         return;
       }
@@ -964,6 +1008,11 @@ function PlayerManager() {
     lastPlayedRequestId.current = state.playRequestId;
     const myRequestId = state.playRequestId;
 
+    // Mark transition before any await so stale pause/IPC from killing the
+    // previous mpv cannot clear isPlaying and abort this request.
+    isAdvancingRef.current = true;
+    beginAdvanceGrace();
+
     logger.info("PlayerManager", "Loading track", {
       title: track.title,
       videoId: track.videoId,
@@ -979,8 +1028,6 @@ function PlayerManager() {
         downloadDirectory: config.get("downloadDirectory"),
         downloadFormat: config.get("downloadFormat") ?? "mp3",
       });
-      isAdvancingRef.current = true;
-      beginAdvanceGrace();
       let trackUrl = resolved.url;
       if (resolved.source === "youtube") {
         // mpv's ytdl_hook asks yt-dlp for metadata only, which leaves the
@@ -1011,6 +1058,8 @@ function PlayerManager() {
         isAdvancingRef.current = false;
         return;
       }
+      // Intentional user pause/stop during resolve: abort. A stale mpv pause
+      // during transition is suppressed above so isPlaying stays true.
       if (!isPlayingRef.current) {
         logger.debug(
           "PlayerManager",
@@ -1389,15 +1438,16 @@ function PlayerManager() {
         : state.currentTrack?.videoId;
 
     if (state.isPlaying) {
-      // Resume only if the same track/station is already loaded in the player
-      // service. If it changed, the track/stream effects will call play().
+      // Resume only when mpv already has this exact track/station loaded.
+      // An empty service id means a new play() is in flight — do not call
+      // resume() (it can restart a stale currentUrl and race the load).
       const currentTrackId = playerService.getCurrentTrackId?.() ?? "";
       logger.debug("PlayerManager", "Play/pause effect", {
         isPlaying: state.isPlaying,
         currentTrackId,
         activeId,
       });
-      if (!currentTrackId || activeId === currentTrackId) {
+      if (activeId && currentTrackId === activeId) {
         void playerService.resume();
       } else {
         logger.debug("PlayerManager", "Skipping resume", {
@@ -1406,10 +1456,14 @@ function PlayerManager() {
         });
       }
     } else if (
-      playerService.hasActivePlaybackSession() ||
-      playerService.hasMpvProcess()
+      !isAdvancingRef.current &&
+      loadingStartedAtRef.current === 0 &&
+      (playerService.hasActivePlaybackSession() ||
+        playerService.hasMpvProcess())
     ) {
       // Reconnect-capable pause — keeps UI and orphan mpv in sync on Windows.
+      // Skip while a new playRequestId is loading so a stale isPlaying flip
+      // cannot pause the session the track effect is about to start.
       void playerService.pause();
     }
   }, [
@@ -1875,6 +1929,15 @@ export function PlayerProvider({
       toggleRepeat: () => dispatch({ category: "TOGGLE_REPEAT" }),
       toggleAutoplay: () => dispatch({ category: "TOGGLE_AUTOPLAY" }),
       setQueue: (queue: Track[]) => dispatch({ category: "SET_QUEUE", queue }),
+      playQueue: (queue: Track[], track: Track, position = 0) => {
+        logger.info("PlayerProvider", "playQueue() action dispatched", {
+          title: track.title,
+          videoId: track.videoId,
+          queueLength: queue.length,
+          position,
+        });
+        dispatch({ category: "PLAY_QUEUE", queue, track, position });
+      },
       addToQueue: (track: Track) =>
         dispatch({ category: "ADD_TO_QUEUE", track }),
       playNext: (track: Track) => dispatch({ category: "PLAY_NEXT", track }),

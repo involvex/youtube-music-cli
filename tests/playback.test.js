@@ -260,6 +260,83 @@ test("RESTORE_STATE with startPlayback true but no media stays paused", async ()
   expect(next.isPlaying).toBe(false);
 });
 
+test("PLAY_QUEUE sets queue and starts first track atomically", async () => {
+  const { playerReducer } = await import("../source/stores/player.store.tsx");
+  const tracks = [makeTrack("a"), makeTrack("b"), makeTrack("c")];
+  const next = playerReducer(
+    makeState({ isPlaying: false, playRequestId: 3 }),
+    {
+      category: "PLAY_QUEUE",
+      queue: tracks,
+      track: tracks[0],
+      position: 0,
+    },
+  );
+  expect(next.queue).toHaveLength(3);
+  expect(next.queuePosition).toBe(0);
+  expect(next.currentTrack?.videoId).toBe("a");
+  expect(next.isPlaying).toBe(true);
+  expect(next.playRequestId).toBe(4);
+  expect(next.explicitQueueLength).toBe(3);
+  expect(next.error).toBe(null);
+});
+
+test("PLAY_QUEUE at mid position keeps that track current", async () => {
+  const { playerReducer } = await import("../source/stores/player.store.tsx");
+  const tracks = [makeTrack("a"), makeTrack("b"), makeTrack("c")];
+  const next = playerReducer(makeState(), {
+    category: "PLAY_QUEUE",
+    queue: tracks,
+    track: tracks[1],
+    position: 1,
+  });
+  expect(next.queuePosition).toBe(1);
+  expect(next.currentTrack?.videoId).toBe("b");
+  expect(next.isPlaying).toBe(true);
+});
+
+test("stale pause sync is suppressed while advancing (playlist Enter race)", async () => {
+  const { shouldApplyMpvPauseSync } =
+    await import("../source/services/player/mpv-event-policy.ts");
+  expect(
+    shouldApplyMpvPauseSync({
+      paused: true,
+      isAdvancing: true,
+      eofTimestamp: 0,
+    }),
+  ).toBe(false);
+  expect(
+    shouldApplyMpvPauseSync({
+      paused: true,
+      isAdvancing: false,
+      eofTimestamp: 0,
+      loadingStartedAt: Date.now(),
+    }),
+  ).toBe(false);
+  expect(
+    shouldApplyMpvPauseSync({
+      paused: true,
+      isAdvancing: false,
+      eofTimestamp: 0,
+    }),
+  ).toBe(true);
+});
+
+test("PAUSE after PLAY_QUEUE can clear playing but playRequestId stays", async () => {
+  const { playerReducer } = await import("../source/stores/player.store.tsx");
+  const tracks = [makeTrack("a"), makeTrack("b")];
+  const playing = playerReducer(makeState({ playRequestId: 1 }), {
+    category: "PLAY_QUEUE",
+    queue: tracks,
+    track: tracks[0],
+  });
+  const paused = playerReducer(playing, { category: "PAUSE" });
+  expect(paused.isPlaying).toBe(false);
+  expect(paused.playRequestId).toBe(playing.playRequestId);
+  expect(paused.currentTrack?.videoId).toBe("a");
+  expect(paused.queue).toHaveLength(2);
+});
+
 test("discord rpc service no-ops when disabled", async () => {
   const { getDiscordRpcService } =
     await import("../source/services/discord/discord-rpc.service.ts");

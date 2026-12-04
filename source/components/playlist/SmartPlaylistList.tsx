@@ -18,7 +18,7 @@ import { resolveKeybinding } from "../../utils/keybinding-resolver.ts";
 
 export default function SmartPlaylistList() {
   const { theme } = useTheme();
-  const { play, setQueue } = usePlayer();
+  const { playQueue } = usePlayer();
   const { dispatch } = useNavigation();
   const [definitions, setDefinitions] = useState<SmartPlaylistDefinition[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -64,12 +64,11 @@ export default function SmartPlaylistList() {
       setStatus("No tracks yet — press r to refresh from history.");
       return;
     }
-    setQueue([...playlist.tracks]);
     const first = playlist.tracks[0];
     if (!first) return;
-    play(first);
+    playQueue([...playlist.tracks], first, 0);
     setStatus(`Playing "${playlist.name}" (${playlist.tracks.length} tracks)`);
-  }, [definitions, play, selectedIndex, setQueue]);
+  }, [definitions, playQueue, selectedIndex]);
 
   const refreshSelected = useCallback(() => {
     const definition = definitions[selectedIndex];

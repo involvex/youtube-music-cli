@@ -88,6 +88,7 @@ export type PlayerAction =
   | ToggleRepeatAction
   | ToggleAutoplayAction
   | SetQueueAction
+  | import("./actions.ts").PlayQueueAction
   | AddToQueueAction
   | PlayNextAction
   | RemoveFromQueueAction

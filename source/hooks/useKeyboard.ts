@@ -85,10 +85,12 @@ export function matchKeyBinding(
   // A. Special keys (highest precedence). Skip Enter/Return when Ctrl is
   // held so Ctrl+M (ASCII CR) can bind separately.
   if (lowerBinding === "escape" && isEscapeKey(input, key)) return true;
+  // Ink sets key.return for `\r` (name "return") but not for `\n` (name
+  // "enter"). Accept both so SELECT works across terminals.
   if (
     (lowerBinding === "return" || lowerBinding === "enter") &&
-    key.return &&
-    !key.ctrl
+    !key.ctrl &&
+    (key.return || input === "\r" || input === "\n")
   )
     return true;
   if (lowerBinding === "tab" && key.tab) return true;
