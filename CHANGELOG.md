@@ -1,3 +1,9 @@
+## [0.3.15](https://github.com/involvex/youtube-music-cli/compare/v0.3.14...v0.3.15) (2026-12-05)
+
+### Bug Fixes
+
+- **web:** harden /audio?url= proxy against SSRF ([56b380a](https://github.com/involvex/youtube-music-cli/commit/56b380a10557fb7bd8bfbc7de483db2464e7cdb6))
+
 ## [0.3.14](https://github.com/involvex/youtube-music-cli/compare/v0.3.13...v0.3.14) (2026-12-03)
 
 ### Bug Fixes
