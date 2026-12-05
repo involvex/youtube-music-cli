@@ -1,9 +1,13 @@
 import { describe, expect, test } from "bun:test";
+import { EventEmitter } from "node:events";
+import { Readable } from "node:stream";
 
 import {
   assertSafeOutboundProxyUrl,
+  fetchSafeOutboundUrl,
   isBlockedProxyHostname,
   isPrivateOrLocalIpAddress,
+  setSafeOutboundUrlTestDeps,
   UnsafeOutboundUrlError,
 } from "../source/services/web/safe-outbound-url.ts";
 
@@ -33,6 +37,15 @@ describe("isPrivateOrLocalIpAddress", () => {
     expect(isPrivateOrLocalIpAddress("fe80::1")).toBe(true);
     expect(isPrivateOrLocalIpAddress("::ffff:127.0.0.1")).toBe(true);
     expect(isPrivateOrLocalIpAddress("::ffff:192.168.0.1")).toBe(true);
+  });
+
+  test("blocks IPv4-mapped and translated forms that hide loopback/private IPv4", () => {
+    expect(isPrivateOrLocalIpAddress("::ffff:7f00:1")).toBe(true);
+    expect(isPrivateOrLocalIpAddress("::ffff:7f00:0001")).toBe(true);
+    expect(isPrivateOrLocalIpAddress("0:0:0:0:0:ffff:7f00:1")).toBe(true);
+    expect(isPrivateOrLocalIpAddress("::ffff:c0a8:1")).toBe(true);
+    expect(isPrivateOrLocalIpAddress("::127.0.0.1")).toBe(true);
+    expect(isPrivateOrLocalIpAddress("64:ff9b::7f00:1")).toBe(true);
   });
 
   test("allows public IPv6", () => {
@@ -87,9 +100,116 @@ describe("assertSafeOutboundProxyUrl", () => {
   });
 
   test("returns a reconstructed public https url", async () => {
-    const safe = await assertSafeOutboundProxyUrl(
-      "https://example.com/stream.mp3",
-    );
-    expect(safe).toBe("https://example.com/stream.mp3");
+    setSafeOutboundUrlTestDeps({
+      dnsLookup: async () => [{ address: "93.184.216.34", family: 4 }],
+    });
+    try {
+      const safe = await assertSafeOutboundProxyUrl(
+        "https://example.com/stream.mp3",
+      );
+      expect(safe).toBe("https://example.com/stream.mp3");
+    } finally {
+      setSafeOutboundUrlTestDeps(null);
+    }
+  });
+
+  test("rejects hostnames that resolve to IPv4-mapped loopback in hex form", async () => {
+    setSafeOutboundUrlTestDeps({
+      dnsLookup: async () => [{ address: "::ffff:7f00:1", family: 6 }],
+    });
+    try {
+      await expect(
+        assertSafeOutboundProxyUrl("https://evil.example/stream"),
+      ).rejects.toMatchObject({
+        message: "Stream url host resolves to a private address",
+      });
+    } finally {
+      setSafeOutboundUrlTestDeps(null);
+    }
+  });
+});
+
+describe("fetchSafeOutboundUrl", () => {
+  test("pins validated DNS addresses and does not re-resolve on connect", async () => {
+    let dnsCalls = 0;
+    const publicIp = "93.184.216.34";
+
+    setSafeOutboundUrlTestDeps({
+      dnsLookup: async () => {
+        dnsCalls += 1;
+        if (dnsCalls === 1) {
+          return [{ address: publicIp, family: 4 }];
+        }
+        return [{ address: "127.0.0.1", family: 4 }];
+      },
+      httpsRequest: (options, callback) => {
+        expect(options.servername).toBe("example.com");
+        expect(options.headers?.Host).toBe("example.com");
+
+        let lookedUpAddress;
+        options.lookup("example.com", { all: false }, (error, address) => {
+          expect(error).toBeNull();
+          lookedUpAddress = address;
+        });
+        expect(lookedUpAddress).toBe(publicIp);
+
+        const res = Readable.from(["ok"]);
+        res.statusCode = 200;
+        res.headers = { "content-type": "audio/mpeg" };
+        callback(res);
+
+        const req = new EventEmitter();
+        req.end = () => {};
+        return req;
+      },
+    });
+
+    try {
+      const response = await fetchSafeOutboundUrl("https://example.com/a.mp3");
+      expect(dnsCalls).toBe(1);
+      expect(response.status).toBe(200);
+      await expect(response.text()).resolves.toBe("ok");
+    } finally {
+      setSafeOutboundUrlTestDeps(null);
+    }
+  });
+
+  test("re-resolves and re-pins each redirect hop", async () => {
+    const seenHosts = [];
+
+    setSafeOutboundUrlTestDeps({
+      dnsLookup: async hostname => {
+        seenHosts.push(hostname);
+        return [{ address: "93.184.216.34", family: 4 }];
+      },
+      httpsRequest: (options, callback) => {
+        const path = options.path ?? "";
+        const res =
+          path === "/first" ? Readable.from([]) : Readable.from(["redirected"]);
+        res.headers = {};
+        if (path === "/first") {
+          res.statusCode = 302;
+          res.headers.location = "https://cdn.example.com/second";
+        } else {
+          res.statusCode = 200;
+          res.headers["content-type"] = "audio/mpeg";
+        }
+        callback(res);
+        const req = new EventEmitter();
+        req.end = () => {};
+        return req;
+      },
+    });
+
+    try {
+      const response = await fetchSafeOutboundUrl(
+        "https://origin.example.com/first",
+      );
+      expect(seenHosts).toEqual(["origin.example.com", "cdn.example.com"]);
+      expect(response.status).toBe(200);
+      await expect(response.text()).resolves.toBe("redirected");
+    } finally {
+      setSafeOutboundUrlTestDeps(null);
+    }
   });
 });
