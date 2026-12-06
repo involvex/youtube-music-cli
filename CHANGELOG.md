@@ -1,7 +1,16 @@
+## [0.3.16](https://github.com/involvex/youtube-music-cli/compare/v0.3.15...v0.3.16) (2026-12-06)
+
+### Features
+
+- **downloads:** persisted multi-job download manager UI ([#102](https://github.com/involvex/youtube-music-cli/issues/102)) ([05ab8f4](https://github.com/involvex/youtube-music-cli/commit/05ab8f43a0aebd7f8f2ca032c53a361ecb504359))
+- **sync:** push local playlist membership back to YouTube Music ([cdba4c4](https://github.com/involvex/youtube-music-cli/commit/cdba4c46fa06ae280eed8adf24c9628a46fa8794))
+
 ## [0.3.15](https://github.com/involvex/youtube-music-cli/compare/v0.3.14...v0.3.15) (2026-12-05)
 
 ### Bug Fixes
 
+- **playlists:** start playback on Enter and unstick rename on R ([5053f60](https://github.com/involvex/youtube-music-cli/commit/5053f6069a61fff7d781c8a69eba664bd4c3848b))
+- **web:** close SSRF bypasses in safe outbound audio proxy ([#100](https://github.com/involvex/youtube-music-cli/issues/100)) ([de3aba7](https://github.com/involvex/youtube-music-cli/commit/de3aba720eb2edbaa754c7418fc4eb6c34d01269))
 - **web:** harden /audio?url= proxy against SSRF ([56b380a](https://github.com/involvex/youtube-music-cli/commit/56b380a10557fb7bd8bfbc7de483db2464e7cdb6))
 
 ## [0.3.14](https://github.com/involvex/youtube-music-cli/compare/v0.3.13...v0.3.14) (2026-12-03)

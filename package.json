@@ -1,6 +1,6 @@
 {
   "name": "@involvex/youtube-music-cli",
-  "version": "0.3.15",
+  "version": "0.3.16",
   "description": "- A Commandline music player for youtube-music",
   "keywords": [
     "cli",
