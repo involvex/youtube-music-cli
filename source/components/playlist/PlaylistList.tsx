@@ -11,8 +11,8 @@ import { useTerminalSize } from "../../hooks/useTerminalSize.ts";
 import { useTheme } from "../../hooks/useTheme.ts";
 import { getDownloadQueueService } from "../../services/download/download-queue.service.ts";
 import { getDownloadService } from "../../services/download/download.service.ts";
-import { formatDownloadQueuedMessage } from "../../utils/download-queue-message.ts";
 import { useHistory } from "../../stores/history.store.tsx";
+import { formatDownloadQueuedMessage } from "../../utils/download-queue-message.ts";
 import { formatTime, truncate } from "../../utils/format.ts";
 import { resolveKeybinding } from "../../utils/keybinding-resolver.ts";
 import {

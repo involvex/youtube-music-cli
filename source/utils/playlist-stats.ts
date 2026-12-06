@@ -49,7 +49,9 @@ export function computePlaylistStats(
 
   const topArtists = [...artistCounts.entries()]
     .map(([name, trackCount]) => ({ name, trackCount }))
-    .toSorted((a, b) => b.trackCount - a.trackCount || a.name.localeCompare(b.name))
+    .toSorted(
+      (a, b) => b.trackCount - a.trackCount || a.name.localeCompare(b.name),
+    )
     .slice(0, 3);
 
   return {
