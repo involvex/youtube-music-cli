@@ -12,8 +12,13 @@ import { useTheme } from "../../hooks/useTheme.ts";
 import { getDownloadQueueService } from "../../services/download/download-queue.service.ts";
 import { getDownloadService } from "../../services/download/download.service.ts";
 import { formatDownloadQueuedMessage } from "../../utils/download-queue-message.ts";
+import { useHistory } from "../../stores/history.store.tsx";
 import { formatTime, truncate } from "../../utils/format.ts";
 import { resolveKeybinding } from "../../utils/keybinding-resolver.ts";
+import {
+  computePlaylistStats,
+  formatPlaylistStatsSummary,
+} from "../../utils/playlist-stats.ts";
 
 export default function PlaylistList() {
   const { theme } = useTheme();
@@ -24,6 +29,7 @@ export default function PlaylistList() {
   const downloadQueue = getDownloadQueueService();
   const { playlists, createPlaylist, renamePlaylist, deletePlaylist } =
     usePlaylist();
+  const { history } = useHistory();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [lastCreated, setLastCreated] = useState<string | null>(null);
   const [renamingPlaylistId, setRenamingPlaylistId] = useState<string | null>(
@@ -313,7 +319,9 @@ export default function PlaylistList() {
   const nameWidth = Math.max(12, columns - indexWidth - 18);
 
   if (viewingTracks && selectedPlaylist) {
-    const trackVisible = Math.max(5, rows - 12);
+    const playlistStats = computePlaylistStats(selectedPlaylist, history);
+    const statsLine = formatPlaylistStatsSummary(playlistStats);
+    const trackVisible = Math.max(5, rows - 13);
     const trackStart = Math.max(
       0,
       Math.min(
@@ -342,6 +350,11 @@ export default function PlaylistList() {
           <Text color={theme.colors.dim}>
             {" "}
             ({selectedTracks.length} tracks)
+          </Text>
+        </Box>
+        <Box marginBottom={1}>
+          <Text color={theme.colors.dim}>
+            {truncate(statsLine, Math.max(20, columns - 4))}
           </Text>
         </Box>
 
