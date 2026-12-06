@@ -753,7 +753,10 @@ const isInteractiveTerminal = Boolean(
 
 function requiresImmediatePlayback(flags: Flags): boolean {
   return Boolean(
-    flags.playTrack || flags.playStdin || flags.searchQuery || flags.playPlaylist,
+    flags.playTrack ||
+    flags.playStdin ||
+    flags.searchQuery ||
+    flags.playPlaylist,
   );
 }
 
