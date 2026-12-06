@@ -30,6 +30,12 @@ import {
   toggleRadioFavorite,
 } from "../source/services/radio-stations/radio-favorites.service.ts";
 import {
+  getRadioStationHistory,
+  recordRadioStationPlay,
+  resetRadioStationHistoryForTests,
+  setRadioStationHistoryPathForTests,
+} from "../source/services/radio-stations/radio-station-history.service.ts";
+import {
   flattenRadioStations,
   getBuiltinStations,
   getStationById,
@@ -150,6 +156,26 @@ test("radio browser cache stores and returns browse results", () => {
   expect(hit).toBeTruthy();
   expect(hit?.stale).toBe(false);
   expect(hit?.stations[0]?.name).toBe("Cached FM");
+
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("radio station history records recent plays", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ymc-radio-hist-"));
+  setRadioStationHistoryPathForTests(join(dir, "hist.json"));
+  resetRadioStationHistoryForTests();
+
+  const a = getStationById("swr3");
+  const b = getStationById("rockland-kl");
+  expect(a).toBeTruthy();
+  expect(b).toBeTruthy();
+
+  recordRadioStationPlay(a);
+  recordRadioStationPlay(b);
+  recordRadioStationPlay(a);
+
+  const recent = getRadioStationHistory();
+  expect(recent.map(s => s.id)).toEqual(["swr3", "rockland-kl"]);
 
   rmSync(dir, { recursive: true, force: true });
 });

@@ -13,6 +13,7 @@ import {
   isRadioFavorite,
   toggleRadioFavorite,
 } from "../../services/radio-stations/radio-favorites.service.ts";
+import { getRadioStationHistory } from "../../services/radio-stations/radio-station-history.service.ts";
 import {
   flattenRadioStations,
   getBuiltinStations,
@@ -33,12 +34,25 @@ type ListRow =
 
 function buildRows(
   favorites: readonly RadioStation[],
+  recents: readonly RadioStation[],
   builtins: readonly RadioStation[],
   remote: RadioStation[],
   remoteLabel: string,
 ): ListRow[] {
   const rows: ListRow[] = [];
   const favoriteIds = new Set(favorites.map(station => station.id));
+  const pinnedIds = new Set(favoriteIds);
+
+  if (recents.length > 0) {
+    rows.push({ kind: "header", id: "hdr-recent", label: "Recent" });
+    for (const station of recents) {
+      if (favoriteIds.has(station.id)) {
+        continue;
+      }
+      pinnedIds.add(station.id);
+      rows.push({ kind: "station", id: `recent-${station.id}`, station });
+    }
+  }
 
   if (favorites.length > 0) {
     rows.push({ kind: "header", id: "hdr-fav", label: "Favorites" });
@@ -47,9 +61,7 @@ function buildRows(
     }
   }
 
-  const localStations = builtins.filter(
-    station => !favoriteIds.has(station.id),
-  );
+  const localStations = builtins.filter(station => !pinnedIds.has(station.id));
   if (localStations.length > 0) {
     rows.push({ kind: "header", id: "hdr-local", label: "Local" });
     for (const station of localStations) {
@@ -59,7 +71,7 @@ function buildRows(
 
   rows.push({ kind: "header", id: "hdr-remote", label: remoteLabel });
   for (const station of remote) {
-    if (favoriteIds.has(station.id)) {
+    if (pinnedIds.has(station.id)) {
       continue;
     }
     rows.push({ kind: "station", id: station.id, station });
@@ -98,6 +110,9 @@ export default function RadioStationsList() {
   const [favorites, setFavorites] = useState<readonly RadioStation[]>(() =>
     getRadioFavorites(),
   );
+  const [recents, setRecents] = useState<readonly RadioStation[]>(() =>
+    getRadioStationHistory(),
+  );
   const [remote, setRemote] = useState<RadioStation[]>([]);
   const [mode, setMode] = useState<ListMode>("browse");
   const [countryIndex, setCountryIndex] = useState(0);
@@ -119,8 +134,8 @@ export default function RadioStationsList() {
       : `Browse · ${country.label}`;
 
   const listRows = useMemo(
-    () => buildRows(favorites, builtins, remote, remoteLabel),
-    [favorites, builtins, remote, remoteLabel],
+    () => buildRows(favorites, recents, builtins, remote, remoteLabel),
+    [favorites, recents, builtins, remote, remoteLabel],
   );
 
   const stations = useMemo(
@@ -248,6 +263,7 @@ export default function RadioStationsList() {
     const row = listRows[effectiveSelectedIndex];
     if (row?.kind === "station") {
       playStream(row.station);
+      setRecents(getRadioStationHistory());
     }
   }, [listRows, effectiveSelectedIndex, playStream]);
 
@@ -309,6 +325,7 @@ export default function RadioStationsList() {
 
       setStatus(`Random: ${station.name}`);
       playStream(station);
+      setRecents(getRadioStationHistory());
     } catch (randomError) {
       setError(friendlyNetworkError(randomError));
     }
