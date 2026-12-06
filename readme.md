@@ -49,7 +49,7 @@ Your support helps keep this project alive and improving!
 
 ## Roadmap
 
-Visit [`SUGGESTIONS.md`](SUGGESTIONS.md) for the backlog and [`docs/roadmap.md`](docs/roadmap.md) for current focus. Discovery Queue shipped in 0.3.11; downloads enhancement in 0.3.12; session reliability, two-way playlist sync, and the download manager UI are in tree.
+Visit [`SUGGESTIONS.md`](SUGGESTIONS.md) for the backlog and [`docs/roadmap.md`](docs/roadmap.md) for current focus. Latest stable is **0.3.16** (download manager UI, `ymc sync push`). Next up: queue/playlist CLI tooling, radio station history, resume position, and stdin pipe mode—see the roadmap for the ordered list.
 
 ## What's new in 0.1.0
 
