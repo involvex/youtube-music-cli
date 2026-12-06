@@ -121,6 +121,9 @@ const cli = meow(
 	  $ youtube-music-cli stats --share           Print + copy share card
 	  $ youtube-music-cli stats --export [path]   Write share card to file
 
+	📋 Queue Commands
+	  $ youtube-music-cli queue export [format] [path]   Export persisted queue (json|m3u8|both)
+
 	🎯 Smart Playlist Commands
 	  $ youtube-music-cli smart-playlist list              List smart playlist definitions
 	  $ youtube-music-cli smart-playlist refresh [id]      Refresh one (or --all)
@@ -378,6 +381,92 @@ if (command === "stats") {
     console.log(`\nExported share card to ${written}`);
   }
 
+  process.exit(0);
+}
+
+// Handle queue export command
+if (command === "queue") {
+  const subcommand = args[0];
+  if (subcommand !== "export") {
+    console.log(`youtube-music-cli queue
+
+Usage:
+  ymc queue export [json|m3u8|both] [output-path]
+
+Reads ~/.youtube-music-cli/player-state.json and exports the upcoming queue.
+`);
+    process.exit(subcommand ? 1 : 0);
+  }
+
+  const { loadPlayerState } =
+    await import("./services/player-state/player-state.service.ts");
+  const { buildQueuePlaylistFromState } =
+    await import("./utils/queue-from-state.ts");
+  const { getExportService } =
+    await import("./services/export/export.service.ts");
+  const { writeFile, mkdir } = await import("node:fs/promises");
+  const { dirname } = await import("node:path");
+
+  const parseQueueExportFormat = (
+    value: string,
+  ): "json" | "m3u8" | "both" | null => {
+    if (value === "json" || value === "m3u8" || value === "both") {
+      return value;
+    }
+    return null;
+  };
+
+  let format: "json" | "m3u8" | "both" = "both";
+  let outputPath: string | undefined;
+  const formatFromArg = args[1] ? parseQueueExportFormat(args[1]) : null;
+  if (formatFromArg) {
+    format = formatFromArg;
+    outputPath = args[2];
+  } else if (args[1]) {
+    outputPath = args[1];
+    if (outputPath.endsWith(".json")) {
+      format = "json";
+    } else if (outputPath.endsWith(".m3u8")) {
+      format = "m3u8";
+    }
+  }
+
+  const state = await loadPlayerState();
+  if (!state) {
+    console.error("No saved player state found.");
+    process.exit(1);
+  }
+
+  const playlist = buildQueuePlaylistFromState(state);
+  if (!playlist) {
+    console.error("Saved player state has no queue to export.");
+    process.exit(1);
+  }
+
+  if (outputPath && (format === "json" || format === "m3u8")) {
+    const exportService = getExportService();
+    const content =
+      format === "json"
+        ? JSON.stringify(playlist, null, 2)
+        : exportService.generateM3U8ForPlaylist(playlist);
+    await mkdir(dirname(outputPath), { recursive: true }).catch(() => {});
+    await writeFile(outputPath, content, "utf8");
+    console.log(`Exported ${playlist.tracks.length} tracks to ${outputPath}`);
+    process.exit(0);
+  }
+
+  const exportService = getExportService();
+  const result = await exportService.exportPlaylist(playlist, {
+    format,
+    outputDir: outputPath,
+  });
+  if (!result.success) {
+    console.error(result.error ?? "Queue export failed.");
+    process.exit(1);
+  }
+  for (const file of result.files) {
+    console.log(`Exported ${playlist.tracks.length} tracks to ${file}`);
+  }
   process.exit(0);
 }
 
