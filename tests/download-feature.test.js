@@ -16,6 +16,12 @@ test("download keybinding is registered as shift+d", async () => {
   expect(KEYBINDINGS.DOWNLOAD).toEqual(["shift+d"]);
 });
 
+test("download manager view keybinding is ctrl+shift+d", async () => {
+  const { KEYBINDINGS, VIEW } = await import("../source/utils/constants.ts");
+  expect(KEYBINDINGS.DOWNLOADS_VIEW).toEqual(["ctrl+shift+d"]);
+  expect(VIEW.DOWNLOADS).toBe("downloads");
+});
+
 test("download service resolves song selection to one track", async () => {
   const { getDownloadService } =
     await import("../source/services/download/download.service.ts");

@@ -6,6 +6,7 @@ import { useNavigation } from "../../hooks/useNavigation.ts";
 import { usePlayer } from "../../hooks/usePlayer.ts";
 import { useTerminalSize } from "../../hooks/useTerminalSize.ts";
 import { useTheme } from "../../hooks/useTheme.ts";
+import { getDownloadQueueService } from "../../services/download/download-queue.service.ts";
 import { getDownloadService } from "../../services/download/download.service.ts";
 import { useFavorites } from "../../stores/favorites.store.tsx";
 import { truncate } from "../../utils/format.ts";
@@ -25,6 +26,7 @@ export default function FavoritesList() {
   } = usePlayer();
   const { columns, rows } = useTerminalSize();
   const downloadService = getDownloadService();
+  const downloadQueue = getDownloadQueueService();
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   // Navigation
@@ -67,30 +69,8 @@ export default function FavoritesList() {
     playerDispatch({ category: "PLAY", track: shuffled[0]! });
   }, [favorites, playerDispatch]);
 
-  const handleDownloadAll = useCallback(async () => {
-    if (favorites.length === 0) return;
-    if (downloadService.isDownloading()) {
-      downloadService.cancel();
-      return;
-    }
-
-    try {
-      const config = downloadService.getConfig();
-      if (!config.enabled || !config.directory) {
-        return;
-      }
-      await downloadService.downloadTracks(favorites);
-    } catch {
-      // Silently fail - download will be shown in logs or errors
-    }
-  }, [favorites, downloadService]);
-
   const handleDownload = useCallback(async () => {
     if (favorites.length === 0) return;
-    if (downloadService.isDownloading()) {
-      downloadService.cancel();
-      return;
-    }
     const track = favorites[selectedIndex];
     if (!track) return;
 
@@ -99,11 +79,11 @@ export default function FavoritesList() {
       if (!config.enabled || !config.directory) {
         return;
       }
-      await downloadService.downloadTracks([track]);
+      await downloadQueue.enqueue(track.title, [track]);
     } catch {
       // Silently fail - download will be shown in logs or errors
     }
-  }, [favorites, selectedIndex, downloadService]);
+  }, [favorites, selectedIndex, downloadService, downloadQueue]);
 
   const handleRemove = useCallback(() => {
     const track = favorites[selectedIndex];
@@ -132,7 +112,6 @@ export default function FavoritesList() {
   useKeyBinding(["p"], playAll);
   useKeyBinding(["s"], shufflePlayAll);
   useKeyBinding(resolveKeybinding("DOWNLOAD"), handleDownload);
-  useKeyBinding(["shift+d"], handleDownloadAll); // Download all favorites
 
   if (favorites.length === 0) {
     return (

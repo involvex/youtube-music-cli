@@ -2,6 +2,7 @@ import process from "node:process";
 
 import { getAuthService } from "../services/auth/auth.service.ts";
 import { getConfigService } from "../services/config/config.service.ts";
+import { getDownloadQueueService } from "../services/download/download-queue.service.ts";
 import { getDownloadService } from "../services/download/download.service.ts";
 import { getFavoritesManager } from "../services/favorites/favorites.service.ts";
 import { recordListeningHistoryPlay } from "../services/history/history.service.ts";
@@ -46,7 +47,7 @@ import type {
   SearchResult,
   Track,
 } from "../types/youtube-music.types.ts";
-import { formatDownloadProgress } from "../utils/download-progress.ts";
+import { formatDownloadQueuedMessage } from "../utils/download-queue-message.ts";
 import {
   addTrackToSavedPlaylist,
   createMixFromResult,
@@ -92,7 +93,6 @@ export interface ImmersiveAppOptions {
   discoMode?: boolean;
 }
 
-let immersiveDownloadInProgress = false;
 const sleepTimerState = createSleepTimerState();
 
 function getPlaybackOptions(volume: number) {
@@ -1074,12 +1074,9 @@ export async function startImmersiveApp(
       const added = await favoritesManager.toggle(track);
       return added ? "Added to favorites" : "Removed from favorites";
     },
-    onDownloadSearchResult: async (result: SearchResult, onProgress) => {
+    onDownloadSearchResult: async (result: SearchResult) => {
       const downloadService = getDownloadService();
-      if (immersiveDownloadInProgress || downloadService.isDownloading()) {
-        downloadService.cancel();
-        return "Cancelling download...";
-      }
+      const downloadQueue = getDownloadQueueService();
 
       const downloadConfig = downloadService.getConfig();
       if (!downloadConfig.enabled) {
@@ -1087,29 +1084,26 @@ export async function startImmersiveApp(
       }
 
       try {
-        immersiveDownloadInProgress = true;
         const target = await downloadService.resolveSearchTarget(result);
         if (target.tracks.length === 0) {
           return `No tracks found for "${target.name}".`;
         }
 
-        showTrackChangeToast(
-          "Download",
-          `Downloading ${target.tracks.length} track(s)... (Shift+D to cancel)`,
+        const { queuePosition } = await downloadQueue.enqueue(
+          target.name,
+          target.tracks,
         );
-        const summary = await downloadService.downloadTracks(target.tracks, {
-          onProgress: info => {
-            onProgress?.(formatDownloadProgress(info));
-          },
+        const message = formatDownloadQueuedMessage({
+          name: target.name,
+          trackCount: target.tracks.length,
+          queuePosition,
         });
-        if (summary.cancelled > 0) {
-          return `Cancelled. Downloaded ${summary.downloaded}, skipped ${summary.skipped}, failed ${summary.failed}, cancelled ${summary.cancelled}.`;
-        }
-        return `Downloaded ${summary.downloaded}, skipped ${summary.skipped}, failed ${summary.failed}.`;
+        showTrackChangeToast("Download", message);
+        return message;
       } catch (error) {
-        return error instanceof Error ? error.message : "Download failed.";
-      } finally {
-        immersiveDownloadInProgress = false;
+        return error instanceof Error
+          ? error.message
+          : "Failed to queue download.";
       }
     },
     getSavedPlaylists: () => loadPlaylists(),

@@ -71,9 +71,13 @@ How ideas in `SUGGESTIONS.md` become concrete work, and what to pick up next.
 
 - **Playlist Sync (two-way)** — `ymc sync push` applies local membership add/remove against a stored pull baseline; default abort on conflict with `--on-conflict remote|local`
 
+## Shipped (download manager UI)
+
+- **Download manager UI** — Persisted multi-job queue (`download-queue.json`), Ink `Ctrl+Shift+D` manager with reorder/cancel, Shift+D enqueues
+
 ## Active focus (next)
 
-1. **Download manager UI** — Persisted multi-job queue with reorder (beyond the current single-batch cancel/resume).
+1. _(pick from SUGGESTIONS.md)_
 
 ## Toward 1.0.0
 
