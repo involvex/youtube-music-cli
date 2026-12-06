@@ -1,8 +1,8 @@
 class YoutubeMusicCli < Formula
   desc "Terminal YouTube Music player"
   homepage "https://github.com/involvex/youtube-music-cli"
-  url "https://registry.npmjs.org/@involvex/youtube-music-cli/-/youtube-music-cli-0.3.15.tgz"
-  sha256 "dce5983060f9ff8a37e2f3079347e6810947d5a31fb1957bb26202addc662f56"
+  url "https://registry.npmjs.org/@involvex/youtube-music-cli/-/youtube-music-cli-0.3.16.tgz"
+  sha256 "64f031c40a9fa6f1ef67759230b3c7349e5a224f5652fe832e3ed43fd20e6769"
   license "MIT"
 
   depends_on "node"
