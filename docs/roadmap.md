@@ -75,9 +75,23 @@ How ideas in `SUGGESTIONS.md` become concrete work, and what to pick up next.
 
 - **Download manager UI** — Persisted multi-job queue (`download-queue.json`), Ink `Ctrl+Shift+D` manager with reorder/cancel, Shift+D enqueues
 
+## Shipped (0.3.16)
+
+- **Playlist Sync (push)** — `ymc sync push` with baseline diffs and conflict strategies (folded into 0.3.16 release notes)
+- **Download manager UI** — Same as above; shipped in 0.3.16 on npm/GitHub Releases
+
 ## Active focus (next)
 
-1. _(pick from SUGGESTIONS.md)_
+Prioritized by ship value (revenue, retention, scripting)—not perfection. See `SUGGESTIONS.md` for the full backlog.
+
+1. **Queue & playlist tooling** — CLI queue export/import, playlist stats, queue snapshots (scripting + power users)
+2. **Radio UX** — Station play history, station history in immersive/web
+3. **Resume playback position** — Per-track resume for podcasts/long mixes
+4. **CLI pipe mode** — Stdin URLs/IDs for `play` / `download` in shell pipelines
+5. **Format & recording** — FLAC/OGG download formats; live stream recording via yt-dlp
+6. **Distribution** — AUR / Nix flake (community packaging; binaries already on Releases)
+7. **Integrations** — MCP server mode, tmux status line, Windows SMTC (after MPRIS maturity)
+8. **1.0.0 gate** — Documented install/support matrix + stability pass (not a feature dump)
 
 ## Toward 1.0.0
 
