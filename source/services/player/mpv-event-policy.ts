@@ -79,3 +79,16 @@ export function shouldDebounceAdvance(
 ): boolean {
   return now - lastAdvanceAt < ADVANCE_DEBOUNCE_MS;
 }
+
+/**
+ * mpv emits end-file for teardown (`stop`/`quit`) as well as natural EOF.
+ * Only natural completion (and load errors) should advance the queue.
+ */
+export function isNaturalEndFileReason(reason?: string): boolean {
+  return reason === "eof" || reason === "error" || reason === undefined;
+}
+
+/** Ignore EOF callbacks that fire while a track advance already owns playback. */
+export function shouldIgnoreEofWhileAdvancing(isAdvancing: boolean): boolean {
+  return isAdvancing;
+}

@@ -32,6 +32,7 @@ import {
   PLAYBACK_STALL_MS,
   shouldApplyMpvPauseSync,
   shouldDebounceAdvance,
+  shouldIgnoreEofWhileAdvancing,
 } from "../services/player/mpv-event-policy.ts";
 import { getPlayerService } from "../services/player/player.service.ts";
 import { formatPlaybackErrorMessage } from "../services/player/ytdl-cookies.ts";
@@ -824,6 +825,11 @@ export async function startImmersiveApp(
 
     if (event.eof) {
       if (state.playbackMode === "stream") {
+        return;
+      }
+
+      if (shouldIgnoreEofWhileAdvancing(isAdvancing)) {
+        eofTimestamp = Date.now();
         return;
       }
 

@@ -15,6 +15,7 @@ import { sanitizeMpvExtraArgs } from "../../utils/mpv-extra-args.ts";
 import { getConfigService } from "../config/config.service.ts";
 import { logger } from "../logger/logger.service.ts";
 import { parseStreamMetadata } from "../radio-stations/stream-metadata.ts";
+import { isNaturalEndFileReason } from "./mpv-event-policy.ts";
 import { drainMpvIpcLines } from "./mpv-ipc-buffer.ts";
 import { appendMpvYtdlCookieArgs } from "./ytdl-cookies.ts";
 
@@ -233,6 +234,8 @@ class PlayerService {
   private playGeneration = 0; // Invalidates stale play() promises when stop() kills mpv
   private lastVolumeChangeTimestamp = 0; // For correlating volume changes with pause events
   private intentionalIpcTeardown = false;
+  /** True while stop() tears down mpv so eof-reached from kill is ignored. */
+  private suppressEofEvents = false;
   private ipcReconnectInFlight: Promise<boolean> | null = null;
   private ipcReadBuffer = "";
 
@@ -601,6 +604,20 @@ class PlayerService {
       return;
     }
 
+    if (this.suppressEofEvents) {
+      logger.debug("PlayerService", "Ignoring end-file during stop()", {
+        reason,
+      });
+      return;
+    }
+
+    if (!isNaturalEndFileReason(reason)) {
+      logger.debug("PlayerService", "Ignoring non-natural end-file", {
+        reason,
+      });
+      return;
+    }
+
     if (reason === "error") {
       this.isPlaying = false;
       logger.warn("PlayerService", "Playback ended with error");
@@ -608,11 +625,9 @@ class PlayerService {
       return;
     }
 
-    if (reason === "eof" || reason === "stop" || reason === "quit") {
-      this.isPlaying = false;
-      logger.info("PlayerService", "End of file (end-file event)", { reason });
-      this.eventCallback({ eof: true });
-    }
+    this.isPlaying = false;
+    logger.info("PlayerService", "End of file (end-file event)", { reason });
+    this.eventCallback({ eof: true });
   }
 
   /**
@@ -660,6 +675,10 @@ class PlayerService {
       }
 
       case "eof-reached":
+        if (this.suppressEofEvents) {
+          logger.debug("PlayerService", "Ignoring eof-reached during stop()");
+          return;
+        }
         event.eof = message.data as boolean;
         if (event.eof) {
           this.isPlaying = false;
@@ -742,6 +761,8 @@ class PlayerService {
 
     // stop() clears currentTrackId when killing a prior process — restore it
     this.currentTrackId = playbackId ?? null;
+    // New play owns events again; stop() had suppressed teardown EOF noise.
+    this.suppressEofEvents = false;
 
     this.currentUrl = url;
     if (options?.volume !== undefined) {
@@ -1153,6 +1174,7 @@ class PlayerService {
       stack: new Error().stack,
     });
 
+    this.suppressEofEvents = true;
     this.invalidateIpcConnect();
     this.playGeneration++;
     this.destroyIpcSocket();
@@ -1245,6 +1267,7 @@ class PlayerService {
 
     logger.info("PlayerService", "Reattaching to player", { ipcPath });
 
+    this.suppressEofEvents = false;
     this.invalidateIpcConnect();
     this.destroyIpcSocket();
     this.ipcPath = normalizeIpcPipePath(ipcPath);

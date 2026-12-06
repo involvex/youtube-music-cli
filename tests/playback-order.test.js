@@ -64,6 +64,22 @@ test("advanceInPlaybackOrder wraps with shouldLoop", async () => {
   expect(result.queueIndex).toBe(0);
 });
 
+test("random favorite queue advances past start index with repeat off", async () => {
+  const { advanceInPlaybackOrder } =
+    await import("../source/services/player/playback-order.ts");
+  const startIndex = 1;
+  const result = advanceInPlaybackOrder({
+    queueLength: 3,
+    queueIndex: startIndex,
+    playbackOrder: null,
+    shuffle: false,
+    shouldLoop: false,
+  });
+  expect(result.advanced).toBe(true);
+  expect(result.queueIndex).toBe(2);
+  expect(result.queueIndex).not.toBe(startIndex);
+});
+
 test("appendIndexToPlaybackOrder appends without reshuffle", async () => {
   const { appendIndexToPlaybackOrder } =
     await import("../source/services/player/playback-order.ts");
