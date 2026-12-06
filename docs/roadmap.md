@@ -67,10 +67,13 @@ How ideas in `SUGGESTIONS.md` become concrete work, and what to pick up next.
 - **Background OAuth refresh** — Interval refresh while TUI / immersive / web run; cookie sessions skipped; transient failures keep credentials; `invalid_grant` signs out
 - **Playlist pull diffs** — `ymc sync` reports added / removed / unchanged track counts after a successful fetch
 
+## Shipped (two-way playlist sync)
+
+- **Playlist Sync (two-way)** — `ymc sync push` applies local membership add/remove against a stored pull baseline; default abort on conflict with `--on-conflict remote|local`
+
 ## Active focus (next)
 
-1. **Playlist Sync (two-way)** — Push local playlist changes back to YouTube Music with conflict handling (after session reliability)
-2. **Download manager UI** — Persisted multi-job queue with reorder (beyond the current single-batch cancel/resume).
+1. **Download manager UI** — Persisted multi-job queue with reorder (beyond the current single-batch cancel/resume).
 
 ## Toward 1.0.0
 

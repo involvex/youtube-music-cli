@@ -210,12 +210,20 @@ Cookies are parsed locally and passed to the YouTube Music API client; they are 
 
 ## Playlist Sync
 
-Sync YouTube Music playlists to your local config for offline access within the CLI:
+Pull YouTube Music playlists into local config, edit membership in the TUI/CLI, then push changes back:
 
 ```bash
-# Sync a playlist by ID or URL
+# Pull a playlist by ID or URL (stores a sync baseline)
 ymc sync VLPLm90DCMQmtlk26B3JPo9E1cJULsgeUNrP
 ymc sync "https://music.youtube.com/playlist?list=VLPLm90DCMQmtlk26B3JPo9E1cJULsgeUNrP"
+
+# Push local membership edits (add/remove) back to YouTube Music
+ymc sync push VLPLm90DCMQmtlk26B3JPo9E1cJULsgeUNrP
+
+# Conflict strategies when both sides changed since the last sync
+ymc sync push VLPLm90DCMQmtlk26B3JPo9E1cJULsgeUNrP --on-conflict abort   # default: report and exit
+ymc sync push VLPLm90DCMQmtlk26B3JPo9E1cJULsgeUNrP --on-conflict remote  # re-pull, drop local edits
+ymc sync push VLPLm90DCMQmtlk26B3JPo9E1cJULsgeUNrP --on-conflict local   # apply local add/remove onto remote
 
 # Search playlists
 ymc sync search "lofi"
@@ -224,7 +232,7 @@ ymc sync search "lofi"
 ymc sync list
 ```
 
-Synced playlists are stored in `~/.youtube-music-cli/config.json` under a `playlists` array. Each entry contains the playlist ID, name, and track list. Sync requires an authenticated YouTube Music session (see Authentication above).
+Synced playlists are stored in `~/.youtube-music-cli/config.json` under a `playlists` array. Each entry contains the playlist ID, name, track list, plus `syncBaseline` / `syncedAt` after a successful pull or push. Push requires a prior pull (baseline) and a cookie-authenticated session that can edit the playlist. Removals drop one occurrence per video id if the remote playlist has duplicates. Sync requires an authenticated YouTube Music session (see Authentication above).
 
 ## Resetting Configuration
 

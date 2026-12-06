@@ -26,7 +26,7 @@ export const COMMANDS = [
   "whoami",
 ] as const;
 
-const SYNC_SUBCOMMANDS = ["list", "search"];
+const SYNC_SUBCOMMANDS = ["list", "search", "push"];
 const SMART_PLAYLIST_SUBCOMMANDS = ["list", "refresh"];
 
 const PLUGINS_SUBCOMMANDS = [
@@ -67,6 +67,7 @@ const FLAGS = [
   "--cookies-file",
   "--cookies-from-browser",
   "--name",
+  "--on-conflict",
   "--help",
   "--version",
   "--open",
@@ -203,6 +204,7 @@ ${commandEntries}
         '--cookies-file[Cookie file path for cookie-based auth]:path:_files'
         '--cookies-from-browser[Browser to extract cookies from]:browser:(chrome firefox edge brave)'
         '--name[Custom name for imported playlist]:name:'
+        '--on-conflict[Sync push conflict strategy]:strategy:(abort remote local)'
         '--help[Show help]'
         '--version[Show version]'
         '--open[Open log file in default editor]'
@@ -235,6 +237,7 @@ ${commandEntries}
             sync_cmds=(
                 'list:List locally synced playlists'
                 'search:Search YouTube Music playlists to sync'
+                'push:Push local membership edits back to YouTube Music'
             )
             _describe 'sync commands' sync_cmds
             return ;;
@@ -503,6 +506,7 @@ complete -c ymc -l web-auth -d 'Authentication token for web server' -r
 complete -c ymc -l cookies-file -d 'Cookie file path for cookie-based auth' -r -F
 complete -c ymc -l cookies-from-browser -d 'Browser to extract cookies from' -r -a 'chrome firefox edge brave'
 complete -c ymc -l name -d 'Custom name for imported playlist' -r
+complete -c ymc -l on-conflict -d 'Sync push conflict strategy' -r -a 'abort remote local'
 complete -c ymc -l help -s h -d 'Show help'
 complete -c ymc -l version -d 'Show version'
 complete -c ymc -l open -d 'Open log file in default editor'
@@ -523,7 +527,7 @@ function getCommandDescription(cmd: string): string {
     play: "Play a track by ID or YouTube URL",
     search: "Search for tracks",
     playlist: "Play a playlist by ID",
-    sync: "Sync a YouTube Music playlist to local config",
+    sync: "Pull or push YouTube Music playlist membership",
     download: "Download a track or saved playlist",
     suggestions: "Show music suggestions",
     radio: "Play a radio station by ID",

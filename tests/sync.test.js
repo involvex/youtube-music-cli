@@ -1,8 +1,12 @@
 import { expect, test } from "bun:test";
 
 import {
+  diffPlaylistMembership,
   diffPlaylistTracks,
+  hasLocalMembershipChanges,
+  hasMembershipConflict,
   normalizeYtmPlaylistId,
+  trackVideoIds,
 } from "../source/services/sync/sync.service.ts";
 
 function track(videoId) {
@@ -94,4 +98,70 @@ test("sync: diffPlaylistTracks ignores blank video ids", () => {
     removed: 0,
     unchanged: 1,
   });
+});
+
+test("sync: trackVideoIds dedupes and skips blanks", () => {
+  expect(
+    trackVideoIds([
+      track("a"),
+      track("a"),
+      { ...track(""), videoId: "" },
+      track("b"),
+    ]),
+  ).toEqual(["a", "b"]);
+});
+
+test("sync: diffPlaylistMembership reports only local adds/removes", () => {
+  const baseline = ["a", "b", "c"];
+  const local = ["a", "c", "d"];
+  const remote = ["a", "b", "c"];
+  expect(diffPlaylistMembership(baseline, local, remote)).toEqual({
+    localAdds: ["d"],
+    localRemoves: ["b"],
+    remoteAdds: [],
+    remoteRemoves: [],
+  });
+});
+
+test("sync: diffPlaylistMembership reports only remote adds/removes", () => {
+  const baseline = ["a", "b"];
+  const local = ["a", "b"];
+  const remote = ["a", "c"];
+  expect(diffPlaylistMembership(baseline, local, remote)).toEqual({
+    localAdds: [],
+    localRemoves: [],
+    remoteAdds: ["c"],
+    remoteRemoves: ["b"],
+  });
+});
+
+test("sync: diffPlaylistMembership reports both sides changing", () => {
+  const baseline = ["a", "b", "c"];
+  const local = ["a", "d"];
+  const remote = ["a", "b", "e"];
+  const diff = diffPlaylistMembership(baseline, local, remote);
+  expect(diff).toEqual({
+    localAdds: ["d"],
+    localRemoves: ["b", "c"],
+    remoteAdds: ["e"],
+    remoteRemoves: ["c"],
+  });
+  expect(hasMembershipConflict(diff)).toBe(true);
+  expect(hasLocalMembershipChanges(diff)).toBe(true);
+});
+
+test("sync: hasMembershipConflict is false when only one side changed", () => {
+  const localOnly = diffPlaylistMembership(["a"], ["a", "b"], ["a"]);
+  expect(hasMembershipConflict(localOnly)).toBe(false);
+  expect(hasLocalMembershipChanges(localOnly)).toBe(true);
+
+  const remoteOnly = diffPlaylistMembership(["a"], ["a"], ["a", "b"]);
+  expect(hasMembershipConflict(remoteOnly)).toBe(false);
+  expect(hasLocalMembershipChanges(remoteOnly)).toBe(false);
+});
+
+test("sync: hasMembershipConflict is false when nothing changed", () => {
+  const diff = diffPlaylistMembership(["a", "b"], ["b", "a"], ["a", "b"]);
+  expect(hasMembershipConflict(diff)).toBe(false);
+  expect(hasLocalMembershipChanges(diff)).toBe(false);
 });

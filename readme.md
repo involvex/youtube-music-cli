@@ -31,7 +31,7 @@ A powerful Terminal User Interface (TUI) music player for YouTube Music
 - ⌨️ **Keyboard-Driven** - Efficient vim-style navigation
 - 🖥️ **Immersive Mode** - Fullscreen Windows TUI with audio visualizer and disco effects
 - 🌐 **Web Companion** - Browser UI with synced playback controls (`--web`); included in every production build
-- 🔗 **Playlist Sync** - Sync YouTube Music playlists to local config with `ymc sync`; search and list saved playlists
+- 🔗 **Playlist Sync** - Pull YouTube Music playlists with `ymc sync`, push local membership edits with `ymc sync push`; search and list saved playlists
 - 💾 **Downloads** - Save tracks/playlists/artists with `Shift+D` or `ymc download` (cancel + yt-dlp resume)
 - 📊 **Listening Stats** - Press `o` for totals, top tracks/artists, streaks; share with `S` / `E` or `ymc stats --share`
 - 🏷️ **Metadata Tagging** - Auto-tag title/artist/album with optional cover art
@@ -49,7 +49,7 @@ Your support helps keep this project alive and improving!
 
 ## Roadmap
 
-Visit [`SUGGESTIONS.md`](SUGGESTIONS.md) for the backlog and [`docs/roadmap.md`](docs/roadmap.md) for current focus (two-way playlist sync). Discovery Queue shipped in 0.3.11; downloads enhancement in 0.3.12; background OAuth refresh and playlist pull diffs are in tree.
+Visit [`SUGGESTIONS.md`](SUGGESTIONS.md) for the backlog and [`docs/roadmap.md`](docs/roadmap.md) for current focus (download manager UI). Discovery Queue shipped in 0.3.11; downloads enhancement in 0.3.12; session reliability and two-way playlist sync are in tree.
 
 ## What's new in 0.1.0
 
@@ -211,8 +211,12 @@ youtube-music-cli resume
 youtube-music-cli skip
 youtube-music-cli back
 
-# Sync a YouTube Music playlist to local config
+# Pull a YouTube Music playlist into local config
 ymc sync <playlist-id|ytm-url>
+
+# Push local membership edits back to YouTube Music
+ymc sync push <playlist-id>
+ymc sync push <playlist-id> --on-conflict local
 
 # Search your synced playlists
 ymc sync search "query"

@@ -95,7 +95,8 @@ const cli = meow(
 	  $ youtube-music-cli import youtube <url-or-id>
 
 	📥 Sync Commands
-	  $ youtube-music-cli sync <playlist-id|ytm-url>    Sync a YTM playlist to local config
+	  $ youtube-music-cli sync <playlist-id|ytm-url>    Pull a YTM playlist into local config
+	  $ youtube-music-cli sync push <playlist-id>     Push local membership edits back to YTM
 	  $ youtube-music-cli sync search <query>         Search YTM playlists to sync
 	  $ youtube-music-cli sync list                   List locally synced playlists
 
@@ -155,6 +156,7 @@ const cli = meow(
 	  --web-only           Run web server without CLI UI
 	  --web-auth           Authentication token for web server
 	--name               Custom name for imported playlist
+	  --on-conflict        Sync push conflict strategy: abort (default), remote, local
 	  --verbose, -V        Enable verbose logging output
 	  --help, -h           Show this help
 
@@ -223,6 +225,9 @@ const cli = meow(
         type: "string",
       },
       name: {
+        type: "string",
+      },
+      onConflict: {
         type: "string",
       },
       win32: {
@@ -1147,16 +1152,115 @@ if (command === "plugins") {
           console.log(`youtube-music-cli sync
 
 Usage:
-  ymc sync <playlist-id|ytm-url>   Sync a YTM playlist to local config
+  ymc sync <playlist-id|ytm-url>   Pull a YTM playlist into local config
+  ymc sync push <playlist-id>      Push local membership edits back to YTM
   ymc sync search <query>          Search YTM playlists to sync
   ymc sync list                    List locally synced playlists
+
+Options:
+  --name <name>                    Custom local name on pull
+  --on-conflict <abort|remote|local>
+                                   Push conflict strategy (default: abort)
+                                   abort  — report both diffs, change nothing
+                                   remote — re-pull, discard local membership edits
+                                   local  — apply local add/remove onto remote
+                                           (keeps remote-only tracks; removals
+                                           drop one occurrence per video id)
 
 Examples:
   ymc sync "https://music.youtube.com/playlist?list=VLPLm90DCMQmtlk26B3JPo9E1cJULsgeUNrP"
   ymc sync VLPLm90DCMQmtlk26B3JPo9E1cJULsgeUNrP --name "My Chill Mix"
+  ymc sync push VLPLm90DCMQmtlk26B3JPo9E1cJULsgeUNrP
+  ymc sync push VLPLm90DCMQmtlk26B3JPo9E1cJULsgeUNrP --on-conflict local
   ymc sync search "lofi hip hop"
   ymc sync list
 `);
+          process.exit(0);
+        }
+
+        if (subcommand === "push") {
+          const playlistId = args[1];
+          if (!playlistId) {
+            console.error("Usage: ymc sync push <playlist-id|ytm-url>");
+            process.exit(1);
+          }
+
+          const rawConflict = (cli.flags.onConflict as string | undefined)
+            ?.trim()
+            .toLowerCase();
+          const onConflict =
+            rawConflict === "remote" || rawConflict === "local"
+              ? rawConflict
+              : rawConflict === "abort" || !rawConflict
+                ? "abort"
+                : null;
+
+          if (!onConflict) {
+            console.error(
+              `Invalid --on-conflict value: ${cli.flags.onConflict}\n` +
+                "Use: abort | remote | local",
+            );
+            process.exit(1);
+          }
+
+          const result = await syncService.pushPlaylist(playlistId, {
+            onConflict,
+            onProgress: progress => {
+              console.log(`  ${progress.message}`);
+            },
+          });
+
+          if (result.status === "conflict") {
+            const conflict = result.conflict!;
+            console.error(
+              `\n✗ Conflict pushing "${result.playlistName}": both local and remote changed since the last sync.`,
+            );
+            console.error(
+              `  Local:  +${conflict.localAdds.length}/-${conflict.localRemoves.length}`,
+            );
+            if (conflict.localAdds.length > 0) {
+              console.error(`    adds: ${conflict.localAdds.join(", ")}`);
+            }
+            if (conflict.localRemoves.length > 0) {
+              console.error(`    removes: ${conflict.localRemoves.join(", ")}`);
+            }
+            console.error(
+              `  Remote: +${conflict.remoteAdds.length}/-${conflict.remoteRemoves.length}`,
+            );
+            if (conflict.remoteAdds.length > 0) {
+              console.error(`    adds: ${conflict.remoteAdds.join(", ")}`);
+            }
+            if (conflict.remoteRemoves.length > 0) {
+              console.error(
+                `    removes: ${conflict.remoteRemoves.join(", ")}`,
+              );
+            }
+            console.error(
+              "\nRe-run with --on-conflict remote (take remote) or --on-conflict local (apply local delta).",
+            );
+            process.exit(1);
+          }
+
+          if (result.status === "noop") {
+            console.log(
+              `\n✓ Nothing to push for "${result.playlistName}" (already in sync).`,
+            );
+            process.exit(0);
+          }
+
+          if (result.status === "pulled") {
+            console.log(
+              `\n✓ Refreshed "${result.playlistName}" from remote (${result.trackCount} tracks; +${result.added}/-${result.removed}).`,
+            );
+            process.exit(0);
+          }
+
+          console.log(
+            `\n✓ Pushed "${result.playlistName}" (+${result.added}/-${result.removed}; now ${result.trackCount} tracks).`,
+          );
+          console.log(
+            "Note: removals drop one occurrence per video id if duplicates exist.",
+          );
           process.exit(0);
         }
 
