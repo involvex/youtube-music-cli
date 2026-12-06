@@ -13,6 +13,22 @@ import { formatDownloadQueuedMessage } from "../source/utils/download-queue-mess
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+async function waitForJobs(queue, predicate, timeoutMs = 5000) {
+  const started = Date.now();
+  while (!predicate(queue.getJobs())) {
+    if (Date.now() - started > timeoutMs) {
+      const summary = queue
+        .getJobs()
+        .map(job => `${job.id}:${job.status}`)
+        .join(", ");
+      throw new Error(
+        `Timed out after ${timeoutMs}ms waiting for download queue (jobs: ${summary || "none"})`,
+      );
+    }
+    await sleep(5);
+  }
+}
+
 function track(videoId) {
   return {
     videoId,
@@ -174,9 +190,11 @@ test("download-queue: clearFinished removes completed jobs only", async () => {
   });
 
   try {
-    await queue.enqueue("Done", [track("z")]);
-    await sleep(40);
-    expect(queue.getJobs().some(job => job.status === "completed")).toBe(true);
+    const { job } = await queue.enqueue("Done", [track("z")]);
+    await waitForJobs(queue, jobs => {
+      const current = jobs.find(item => item.id === job.id);
+      return current?.status === "completed";
+    });
 
     const removed = await queue.clearFinished();
     expect(removed).toBeGreaterThanOrEqual(1);
