@@ -49,3 +49,14 @@ export type RadioFavoritesFile = {
   stations: RadioStation[];
   lastUpdated: string;
 };
+
+export type RadioStationHistoryFile = {
+  schemaVersion: number;
+  entries: RadioStationHistoryEntry[];
+  lastUpdated: string;
+};
+
+export type RadioStationHistoryEntry = {
+  station: RadioStation;
+  playedAt: string;
+};
