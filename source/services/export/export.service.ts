@@ -65,6 +65,10 @@ class ExportService {
       .substring(0, 200); // Limit length
   }
 
+  generateM3U8ForPlaylist(playlist: Playlist): string {
+    return this.generateM3U8(playlist);
+  }
+
   /**
    * Generate M3U8 format content for a playlist
    */
