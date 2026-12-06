@@ -15,6 +15,15 @@ export interface PlaylistTrackDiff {
   unchanged: number;
 }
 
+export interface PlaylistMembershipDiff {
+  localAdds: string[];
+  localRemoves: string[];
+  remoteAdds: string[];
+  remoteRemoves: string[];
+}
+
+export type SyncConflictStrategy = "abort" | "remote" | "local";
+
 export interface SyncResult {
   playlistId: string;
   playlistName: string;
@@ -25,8 +34,18 @@ export interface SyncResult {
   unchanged: number;
 }
 
+export interface SyncPushResult {
+  playlistId: string;
+  playlistName: string;
+  status: "pushed" | "noop" | "pulled" | "conflict";
+  added: number;
+  removed: number;
+  conflict?: PlaylistMembershipDiff;
+  trackCount: number;
+}
+
 export interface SyncProgress {
-  status: "fetching" | "saving" | "completed" | "failed";
+  status: "fetching" | "saving" | "pushing" | "completed" | "failed";
   current: number;
   total: number;
   message: string;
@@ -53,20 +72,24 @@ function normalizeYtmPlaylistId(input: string): string {
   return trimmed;
 }
 
+export function trackVideoIds(tracks: Track[]): string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const track of tracks) {
+    const id = track.videoId?.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+
 export function diffPlaylistTracks(
   previous: Track[],
   incoming: Track[],
 ): PlaylistTrackDiff {
-  const prevIds = new Set(
-    previous
-      .map(track => track.videoId)
-      .filter((id): id is string => Boolean(id)),
-  );
-  const nextIds = new Set(
-    incoming
-      .map(track => track.videoId)
-      .filter((id): id is string => Boolean(id)),
-  );
+  const prevIds = new Set(trackVideoIds(previous));
+  const nextIds = new Set(trackVideoIds(incoming));
 
   let added = 0;
   let unchanged = 0;
@@ -86,6 +109,59 @@ export function diffPlaylistTracks(
   }
 
   return { added, removed, unchanged };
+}
+
+/**
+ * Three-way membership diff against the last pull/push baseline.
+ * Order is ignored; duplicate video ids collapse to a set.
+ */
+export function diffPlaylistMembership(
+  baselineIds: string[],
+  localIds: string[],
+  remoteIds: string[],
+): PlaylistMembershipDiff {
+  const baseline = new Set(baselineIds.filter(Boolean));
+  const local = new Set(localIds.filter(Boolean));
+  const remote = new Set(remoteIds.filter(Boolean));
+
+  const localAdds: string[] = [];
+  const localRemoves: string[] = [];
+  const remoteAdds: string[] = [];
+  const remoteRemoves: string[] = [];
+
+  for (const id of local) {
+    if (!baseline.has(id)) localAdds.push(id);
+  }
+  for (const id of baseline) {
+    if (!local.has(id)) localRemoves.push(id);
+  }
+  for (const id of remote) {
+    if (!baseline.has(id)) remoteAdds.push(id);
+  }
+  for (const id of baseline) {
+    if (!remote.has(id)) remoteRemoves.push(id);
+  }
+
+  localAdds.sort();
+  localRemoves.sort();
+  remoteAdds.sort();
+  remoteRemoves.sort();
+
+  return { localAdds, localRemoves, remoteAdds, remoteRemoves };
+}
+
+export function hasMembershipConflict(diff: PlaylistMembershipDiff): boolean {
+  const localChanged =
+    diff.localAdds.length > 0 || diff.localRemoves.length > 0;
+  const remoteChanged =
+    diff.remoteAdds.length > 0 || diff.remoteRemoves.length > 0;
+  return localChanged && remoteChanged;
+}
+
+export function hasLocalMembershipChanges(
+  diff: PlaylistMembershipDiff,
+): boolean {
+  return diff.localAdds.length > 0 || diff.localRemoves.length > 0;
 }
 
 class SyncService {
@@ -166,6 +242,225 @@ class SyncService {
   }
 
   /**
+   * Push local membership changes for a previously pulled playlist back to YTM.
+   */
+  async pushPlaylist(
+    urlOrId: string,
+    options: {
+      onConflict?: SyncConflictStrategy;
+      onProgress?: SyncProgressCallback;
+    } = {},
+  ): Promise<SyncPushResult> {
+    const onConflict = options.onConflict ?? "abort";
+    const onProgress = options.onProgress;
+    const playlistId = normalizeYtmPlaylistId(urlOrId);
+
+    if (!playlistId) {
+      throw new Error("Invalid YouTube Music playlist ID or URL");
+    }
+
+    const local = this.findLocalPlaylist(playlistId);
+    if (!local) {
+      throw new Error(
+        `No local playlist found for ${playlistId}. Pull first with: ymc sync ${playlistId}`,
+      );
+    }
+
+    if (!local.syncBaseline) {
+      throw new Error(
+        `Playlist "${local.name}" has no sync baseline. Pull once before pushing:\n  ymc sync ${playlistId}`,
+      );
+    }
+
+    // Refuse TUI-only local playlists (timestamp ids from createPlaylist).
+    if (/^\d{10,16}$/.test(local.playlistId)) {
+      throw new Error(
+        `Playlist "${local.name}" was created locally and cannot be pushed. Sync a YouTube Music playlist first.`,
+      );
+    }
+
+    onProgress?.({
+      status: "fetching",
+      current: 0,
+      total: 0,
+      message: `Fetching remote playlist ${playlistId}...`,
+    });
+
+    const musicService = getMusicService();
+    const remote = await musicService.getPlaylist(playlistId);
+    if (!remote || remote.tracks.length === 0) {
+      throw new Error(
+        `Could not find playlist or it has no tracks: ${playlistId}`,
+      );
+    }
+
+    const baselineIds = [...local.syncBaseline];
+    const localIds = trackVideoIds(local.tracks);
+    const remoteIds = trackVideoIds(remote.tracks);
+    const membership = diffPlaylistMembership(baselineIds, localIds, remoteIds);
+
+    if (!hasLocalMembershipChanges(membership)) {
+      // Remote-only drift: refresh local to match server baseline.
+      if (
+        membership.remoteAdds.length > 0 ||
+        membership.remoteRemoves.length > 0
+      ) {
+        onProgress?.({
+          status: "saving",
+          current: 0,
+          total: remote.tracks.length,
+          message: "No local changes; refreshing local copy from remote...",
+        });
+        const saved = this.savePlaylist(playlistId, local.name, remote.tracks);
+        onProgress?.({
+          status: "completed",
+          current: remote.tracks.length,
+          total: remote.tracks.length,
+          message: `Remote changed; local refreshed (${remote.tracks.length} tracks)`,
+        });
+        return {
+          playlistId,
+          playlistName: local.name,
+          status: "pulled",
+          added: saved.added,
+          removed: saved.removed,
+          trackCount: remote.tracks.length,
+        };
+      }
+
+      onProgress?.({
+        status: "completed",
+        current: 0,
+        total: 0,
+        message: "Nothing to push; local and remote match the baseline.",
+      });
+      return {
+        playlistId,
+        playlistName: local.name,
+        status: "noop",
+        added: 0,
+        removed: 0,
+        trackCount: local.tracks.length,
+      };
+    }
+
+    if (hasMembershipConflict(membership)) {
+      if (onConflict === "abort") {
+        return {
+          playlistId,
+          playlistName: local.name,
+          status: "conflict",
+          added: 0,
+          removed: 0,
+          conflict: membership,
+          trackCount: local.tracks.length,
+        };
+      }
+
+      if (onConflict === "remote") {
+        onProgress?.({
+          status: "saving",
+          current: 0,
+          total: remote.tracks.length,
+          message:
+            "Conflict: taking remote playlist (discarding local membership edits)...",
+        });
+        const saved = this.savePlaylist(playlistId, local.name, remote.tracks);
+        onProgress?.({
+          status: "completed",
+          current: remote.tracks.length,
+          total: remote.tracks.length,
+          message: `Conflict resolved with remote (${remote.tracks.length} tracks)`,
+        });
+        return {
+          playlistId,
+          playlistName: local.name,
+          status: "pulled",
+          added: saved.added,
+          removed: saved.removed,
+          conflict: membership,
+          trackCount: remote.tracks.length,
+        };
+      }
+
+      // onConflict === "local": apply local delta onto current remote
+      onProgress?.({
+        status: "pushing",
+        current: 0,
+        total: membership.localAdds.length + membership.localRemoves.length,
+        message: `Conflict: applying local +${membership.localAdds.length}/-${membership.localRemoves.length} onto remote...`,
+      });
+
+      await musicService.editPlaylistMembership(
+        playlistId,
+        membership.localAdds,
+        membership.localRemoves,
+      );
+
+      const refreshed = await musicService.getPlaylist(playlistId);
+      const saved = this.savePlaylist(playlistId, local.name, refreshed.tracks);
+
+      onProgress?.({
+        status: "completed",
+        current: refreshed.tracks.length,
+        total: refreshed.tracks.length,
+        message: `Pushed local edits through conflict (+${membership.localAdds.length}/-${membership.localRemoves.length})`,
+      });
+
+      return {
+        playlistId,
+        playlistName: local.name,
+        status: "pushed",
+        added: membership.localAdds.length,
+        removed: membership.localRemoves.length,
+        conflict: membership,
+        trackCount: saved.trackCount,
+      };
+    }
+
+    // Only local changed — push the delta
+    onProgress?.({
+      status: "pushing",
+      current: 0,
+      total: membership.localAdds.length + membership.localRemoves.length,
+      message: `Pushing +${membership.localAdds.length}/-${membership.localRemoves.length} to YouTube Music...`,
+    });
+
+    await musicService.editPlaylistMembership(
+      playlistId,
+      membership.localAdds,
+      membership.localRemoves,
+    );
+
+    const refreshed = await musicService.getPlaylist(playlistId);
+    const saved = this.savePlaylist(playlistId, local.name, refreshed.tracks);
+
+    onProgress?.({
+      status: "completed",
+      current: refreshed.tracks.length,
+      total: refreshed.tracks.length,
+      message: `Pushed "${local.name}" (+${membership.localAdds.length}/-${membership.localRemoves.length})`,
+    });
+
+    logger.info("SyncService", "Playlist pushed", {
+      playlistId,
+      playlistName: local.name,
+      added: membership.localAdds.length,
+      removed: membership.localRemoves.length,
+      trackCount: saved.trackCount,
+    });
+
+    return {
+      playlistId,
+      playlistName: local.name,
+      status: "pushed",
+      added: membership.localAdds.length,
+      removed: membership.localRemoves.length,
+      trackCount: saved.trackCount,
+    };
+  }
+
+  /**
    * Search for YouTube Music playlists.
    */
   async searchPlaylists(query: string, limit = 10): Promise<Playlist[]> {
@@ -187,10 +482,25 @@ class SyncService {
     return this.getConfig().get("playlists") ?? [];
   }
 
+  private findLocalPlaylist(playlistId: string): Playlist | undefined {
+    const playlists = this.listPlaylists();
+    const normalized = playlistId.replace(/^VL/, "");
+    return playlists.find(p => {
+      const id = p.playlistId;
+      return (
+        id === playlistId ||
+        id === normalized ||
+        id === `VL${normalized}` ||
+        id.replace(/^VL/, "") === normalized
+      );
+    });
+  }
+
   /**
    * Save or update a playlist in local config.
    * If a playlist with the same ID exists, update it.
    * Otherwise create a new entry.
+   * Always refreshes syncBaseline / syncedAt from the saved remote tracks.
    */
   private savePlaylist(
     playlistId: string,
@@ -200,53 +510,62 @@ class SyncService {
     const config = this.getConfig();
     const existingPlaylists = config.get("playlists") ?? [];
 
-    const existingIndex = existingPlaylists.findIndex(
-      p => p.playlistId === playlistId,
-    );
+    const existingIndex = existingPlaylists.findIndex(p => {
+      const id = p.playlistId;
+      const normalized = playlistId.replace(/^VL/, "");
+      return (
+        id === playlistId ||
+        id === normalized ||
+        id === `VL${normalized}` ||
+        id.replace(/^VL/, "") === normalized
+      );
+    });
 
     let wasUpdated = false;
     let diff: PlaylistTrackDiff;
+    const syncedAt = new Date().toISOString();
+    const syncBaseline = trackVideoIds(tracks);
+    const entry: Playlist = {
+      playlistId,
+      name,
+      tracks,
+      syncBaseline,
+      syncedAt,
+    };
 
     if (existingIndex >= 0) {
       const previousTracks = existingPlaylists[existingIndex]?.tracks ?? [];
       diff = diffPlaylistTracks(previousTracks, tracks);
-      existingPlaylists[existingIndex] = {
-        playlistId,
-        name,
-        tracks,
-      };
+      // Keep the stored playlistId shape if it already matched a VL/non-VL variant
+      entry.playlistId =
+        existingPlaylists[existingIndex]?.playlistId ?? playlistId;
+      existingPlaylists[existingIndex] = entry;
       wasUpdated = true;
       logger.info("SyncService", "Playlist updated", {
-        playlistId,
+        playlistId: entry.playlistId,
         name,
         ...diff,
+        baselineSize: syncBaseline.length,
       });
     } else {
       diff = {
-        added: new Set(
-          tracks
-            .map(track => track.videoId)
-            .filter((id): id is string => Boolean(id)),
-        ).size,
+        added: syncBaseline.length,
         removed: 0,
         unchanged: 0,
       };
-      existingPlaylists.push({
-        playlistId,
-        name,
-        tracks,
-      });
+      existingPlaylists.push(entry);
       logger.info("SyncService", "Playlist added", {
         playlistId,
         name,
         ...diff,
+        baselineSize: syncBaseline.length,
       });
     }
 
     config.set("playlists", existingPlaylists);
 
     return {
-      playlistId,
+      playlistId: entry.playlistId,
       playlistName: name,
       trackCount: tracks.length,
       wasUpdated,

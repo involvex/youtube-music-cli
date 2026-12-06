@@ -194,8 +194,9 @@ youtube-music-cli play dQw4w9WgXcQ
 # Play a playlist
 youtube-music-cli playlist <playlist-id>
 
-# Sync a YouTube Music playlist
+# Pull a YouTube Music playlist, then push local membership edits
 ymc sync <playlist-id|ytm-url>
+ymc sync push <playlist-id>
 
 # Headless mode (no TUI)
 youtube-music-cli search "music" --headless

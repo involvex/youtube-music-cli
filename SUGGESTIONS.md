@@ -72,7 +72,7 @@ This document tracks potential features, enhancements, and improvements for yout
 - Implemented **Playlist Import** - Import playlists from Spotify and YouTube
 - Implemented **Playlist Export** - Export playlists to JSON and M3U8 formats
 - Implemented **Playlist Sync (pull)** - `ymc sync` pulls a YouTube Music playlist into local config and reports added/removed/unchanged track counts
-- Planned **Playlist Sync (two-way)** - Push local playlist changes back to YouTube Music with conflict handling
+- Implemented **Playlist Sync (two-way)** - `ymc sync push` pushes local membership add/remove using a stored baseline; `--on-conflict abort|remote|local`
 - Implemented **Smart Playlists** - History-based auto-playlists (top week/all-time, rediscover, top artist deep dive with catalog enrichment) with refresh in Ink/immersive/CLI
 
 ### Medium Priority
@@ -377,4 +377,5 @@ Want to work on any of these? Check our [Contributing Guide](CONTRIBUTING.md) an
 - **[Stable] Smart Playlists** - Deterministic history rules materialize into local `config.playlists` (`ymc smart-playlist`, Ctrl+Shift+M, immersive Library).
 - **[Stable] Discovery Queue** - History-seeded endless radio with suggestion refill for artist/mood/genre/album seeds (`ymc discover`).
 - **[Stable] Downloads enhancement (0.4.0)** - `ymc download`, cancel in-flight batch (Shift+D / Ctrl+C), yt-dlp `--continue` resume for partial sources.
-- **[Stable] Session reliability + playlist pull diffs** - Background OAuth token refresh while the app is open; `ymc sync` reports added/removed/unchanged. Two-way YouTube Music writes next.
+- **[Stable] Session reliability + playlist pull diffs** - Background OAuth token refresh while the app is open; `ymc sync` reports added/removed/unchanged.
+- **[Stable] Playlist Sync (two-way)** - `ymc sync push` with baseline membership diffs and `--on-conflict abort|remote|local`.

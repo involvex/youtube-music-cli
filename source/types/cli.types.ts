@@ -48,4 +48,6 @@ export interface Flags {
   backupDryRun?: boolean;
   backupIncludeLogs?: boolean;
   backupForce?: boolean;
+  // Sync push conflict strategy
+  onConflict?: "abort" | "remote" | "local";
 }

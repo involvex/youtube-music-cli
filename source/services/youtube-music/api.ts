@@ -1213,6 +1213,57 @@ class MusicService {
 
     throw new Error("No Invidious instance returned a valid stream URL");
   }
+
+  /**
+   * Add and/or remove videos on an owned YouTube playlist (membership only).
+   * Requires a signed-in Innertube session (cookie login).
+   * Removals delete one occurrence per video id.
+   */
+  async editPlaylistMembership(
+    playlistId: string,
+    addVideoIds: string[],
+    removeVideoIds: string[],
+  ): Promise<void> {
+    const editId = playlistId.replace(/^VL/, "");
+    const yt = await getClient();
+
+    if (!yt.session.logged_in) {
+      throw new Error(
+        "You must be signed in with cookies to edit playlists. Run: ymc login --cookies-from-browser <browser>",
+      );
+    }
+
+    const uniqueAdds = [...new Set(addVideoIds.filter(Boolean))];
+    const uniqueRemoves = [...new Set(removeVideoIds.filter(Boolean))];
+
+    try {
+      if (uniqueAdds.length > 0) {
+        await yt.playlist.addVideos(editId, uniqueAdds);
+      }
+      if (uniqueRemoves.length > 0) {
+        await yt.playlist.removeVideos(editId, uniqueRemoves);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/signed in|logged.?in/i.test(message)) {
+        throw new Error(
+          "You must be signed in with cookies to edit playlists. Run: ymc login --cookies-from-browser <browser>",
+        );
+      }
+      if (/cannot be edited|not editable/i.test(message)) {
+        throw new Error(
+          `Playlist is not editable on YouTube Music: ${playlistId}`,
+        );
+      }
+      logger.error("MusicService", "editPlaylistMembership failed", {
+        playlistId: editId,
+        addCount: uniqueAdds.length,
+        removeCount: uniqueRemoves.length,
+        error: message,
+      });
+      throw error instanceof Error ? error : new Error(message);
+    }
+  }
 }
 
 // Singleton instance
