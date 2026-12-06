@@ -70,6 +70,7 @@ const cli = meow(
 	🎵 Usage
 	  $ youtube-music-cli
 	  $ youtube-music-cli play <track-id|youtube-url>
+	  $ youtube-music-cli play --stdin            Play video IDs/URLs from stdin (one per line)
 	  $ youtube-music-cli search <query>
 	  $ youtube-music-cli playlist <playlist-id>
 	  $ youtube-music-cli sync <playlist-id|ytm-url>
@@ -840,7 +841,12 @@ const isInteractiveTerminal = Boolean(
 );
 
 function requiresImmediatePlayback(flags: Flags): boolean {
-  return Boolean(flags.playTrack || flags.searchQuery || flags.playPlaylist);
+  return Boolean(
+    flags.playTrack ||
+    flags.playStdin ||
+    flags.searchQuery ||
+    flags.playPlaylist,
+  );
 }
 
 function shouldCheckPlaybackDependencies(
@@ -864,7 +870,34 @@ function shouldCheckPlaybackDependencies(
   );
 }
 
+async function readStdinText(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) {
+    chunks.push(Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 async function runDirectPlaybackCommand(flags: Flags): Promise<void> {
+  if (flags.playStdin) {
+    const { parsePlayTargetsFromText } =
+      await import("./utils/parse-play-targets.ts");
+    const stdinText = await readStdinText();
+    const targets = parsePlayTargetsFromText(stdinText);
+    if (targets.length === 0) {
+      throw new Error("No playable YouTube IDs or URLs found on stdin.");
+    }
+
+    for (const target of targets) {
+      await runDirectPlaybackCommand({
+        ...flags,
+        playStdin: false,
+        playTrack: target,
+      });
+    }
+    return;
+  }
+
   const musicService = getMusicService();
   const playerService = getPlayerService();
   const config = getConfigService();
@@ -1139,6 +1172,8 @@ if (command === "plugins") {
       console.error(`\n✗ ${result.message}`);
       process.exit(1);
     }
+  } else if (command === "play" && args[0] === "--stdin") {
+    (cli.flags as Flags).playStdin = true;
   } else if (command === "play" && args[0]) {
     // Play specific track
     (cli.flags as Flags).playTrack = args[0];
