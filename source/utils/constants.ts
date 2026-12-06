@@ -87,6 +87,7 @@ export const VIEW = {
   LIVE_STREAMS: "live_streams",
   MOOD_RADIO: "mood_radio",
   OFFLINE: "offline",
+  DOWNLOADS: "downloads",
 } as const;
 
 // Search types
@@ -127,6 +128,7 @@ export const KEYBINDINGS = {
   LIVE_STREAMS: ["shift+v"],
   MOOD_RADIO: ["shift+t"],
   OFFLINE_QUEUE: ["shift+o"],
+  DOWNLOADS_VIEW: ["ctrl+shift+d"],
   REFRESH_NETWORK: ["ctrl+r"],
 
   // Player

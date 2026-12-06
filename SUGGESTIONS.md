@@ -268,7 +268,7 @@ This document tracks potential features, enhancements, and improvements for yout
 
 ### Medium Priority
 
-- Partial **Download Queue** - Batch download + cancel for the active job; no persisted multi-job download manager UI yet
+- Implemented **Download Queue** - Persisted multi-job queue with Ink manager (`Ctrl+Shift+D`): enqueue via Shift+D, reorder pending, cancel/remove, clear finished
 - Partial **Format Options** - MP3 and M4A supported; FLAC, OGG, OPUS not implemented
 - Implemented **Download Resume** - yt-dlp `--continue` keeps partial `.source` files across cancel/failure; stream URL and mpv fallbacks restart from scratch
 - Implemented **`ymc download`** - Headless download of a video id, YouTube URL, or saved local playlist id
@@ -377,5 +377,6 @@ Want to work on any of these? Check our [Contributing Guide](CONTRIBUTING.md) an
 - **[Stable] Smart Playlists** - Deterministic history rules materialize into local `config.playlists` (`ymc smart-playlist`, Ctrl+Shift+M, immersive Library).
 - **[Stable] Discovery Queue** - History-seeded endless radio with suggestion refill for artist/mood/genre/album seeds (`ymc discover`).
 - **[Stable] Downloads enhancement (0.4.0)** - `ymc download`, cancel in-flight batch (Shift+D / Ctrl+C), yt-dlp `--continue` resume for partial sources.
+- **[Stable] Download manager UI** - Persisted multi-job queue + Ink manager (`Ctrl+Shift+D`); Shift+D enqueues jobs.
 - **[Stable] Session reliability + playlist pull diffs** - Background OAuth token refresh while the app is open; `ymc sync` reports added/removed/unchanged.
 - **[Stable] Playlist Sync (two-way)** - `ymc sync push` with baseline membership diffs and `--on-conflict abort|remote|local`.

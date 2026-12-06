@@ -13,6 +13,7 @@ import { useTerminalSize } from "../../hooks/useTerminalSize.ts";
 import { useTerminalTitle } from "../../hooks/useTerminalTitle.ts";
 import { useTheme } from "../../hooks/useTheme.ts";
 import { getConfigService } from "../../services/config/config.service.ts";
+import { getDownloadQueueService } from "../../services/download/download-queue.service.ts";
 import { refreshOfflineState } from "../../services/offline/offline-mode.service.ts";
 import { getPlayerService } from "../../services/player/player.service.ts";
 import { VIEW } from "../../utils/constants.ts";
@@ -33,6 +34,7 @@ import Settings from "../settings/Settings.tsx";
 import StatsDashboard from "../stats/StatsDashboard.tsx";
 import AccountLibraryLayout from "./AccountLibraryLayout.tsx";
 import AIPlaylistLayout from "./AIPlaylistLayout.tsx";
+import DownloadsLayout from "./DownloadsLayout.tsx";
 import ExploreLayout from "./ExploreLayout.tsx";
 import FavoritesLayout from "./FavoritesLayout.tsx";
 import GenresLayout from "./GenresLayout.tsx";
@@ -56,6 +58,11 @@ function MainLayout() {
   const { resume } = usePlayer();
   const { columns } = useTerminalSize();
   useTerminalTitle();
+
+  // Resume any persisted download-queue jobs from a previous session.
+  useEffect(() => {
+    void getDownloadQueueService().hydrate();
+  }, []);
 
   // Responsive padding based on terminal size
   const getPadding = () => (columns < 100 ? 0 : 1);
@@ -169,6 +176,10 @@ function MainLayout() {
     dispatch({ category: "NAVIGATE", view: VIEW.OFFLINE });
   }, [dispatch]);
 
+  const goToDownloads = useCallback(() => {
+    dispatch({ category: "NAVIGATE", view: VIEW.DOWNLOADS });
+  }, [dispatch]);
+
   const goToAccountLibrary = useCallback(() => {
     dispatch({ category: "NAVIGATE", view: VIEW.ACCOUNT_LIBRARY });
   }, [dispatch]);
@@ -264,6 +275,7 @@ function MainLayout() {
   useKeyBinding(resolveKeybinding("AI_PLAYLIST"), goToAIPlaylist);
   useKeyBinding(resolveKeybinding("SMART_PLAYLISTS"), goToSmartPlaylists);
   useKeyBinding(resolveKeybinding("OFFLINE_QUEUE"), goToOffline);
+  useKeyBinding(resolveKeybinding("DOWNLOADS_VIEW"), goToDownloads);
   useKeyBinding(resolveKeybinding("ACCOUNT_LIBRARY"), goToAccountLibrary);
   useKeyBinding(resolveKeybinding("DETACH"), handleDetach);
   useKeyBinding(resolveKeybinding("REFRESH_NETWORK"), handleNetworkRefresh);
@@ -398,6 +410,9 @@ function MainLayout() {
 
       case "offline":
         return <OfflineLayout key="offline" />;
+
+      case "downloads":
+        return <DownloadsLayout key="downloads" />;
 
       default:
         return <PlayerLayout key="player-default" />;

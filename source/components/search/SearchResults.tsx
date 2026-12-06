@@ -8,12 +8,13 @@ import { usePlayer } from "../../hooks/usePlayer.ts";
 import { usePlaylist } from "../../hooks/usePlaylist.ts";
 import { useTerminalSize } from "../../hooks/useTerminalSize.ts";
 import { useTheme } from "../../hooks/useTheme.ts";
+import { getDownloadQueueService } from "../../services/download/download-queue.service.ts";
 import { getDownloadService } from "../../services/download/download.service.ts";
 import { logger } from "../../services/logger/logger.service.ts";
 import { getMusicService } from "../../services/youtube-music/api.ts";
 import { useFavorites } from "../../stores/favorites.store.tsx";
 import type { SearchResult, Track } from "../../types/youtube-music.types.ts";
-import { formatDownloadProgress } from "../../utils/download-progress.ts";
+import { formatDownloadQueuedMessage } from "../../utils/download-queue-message.ts";
 import { formatTime, truncate } from "../../utils/format.ts";
 import { ICONS } from "../../utils/icons.ts";
 import { resolveKeybinding } from "../../utils/keybinding-resolver.ts";
@@ -169,8 +170,9 @@ function SearchResults({
   const { columns, rows } = useTerminalSize();
   const musicService = getMusicService();
   const downloadService = getDownloadService();
+  const downloadQueue = getDownloadQueueService();
   const { createPlaylist } = usePlaylist();
-  const [isDownloading, setIsDownloading] = useState(false);
+  const [isEnqueueing, setIsEnqueueing] = useState(false);
   const mixCreatedRef = useRef<Props["onMixCreated"]>(onMixCreated);
   useEffect(() => {
     mixCreatedRef.current = onMixCreated;
@@ -396,12 +398,7 @@ function SearchResults({
   ]);
 
   const downloadSelected = useCallback(async () => {
-    if (!isActive) return;
-    if (isDownloading || downloadService.isDownloading()) {
-      downloadService.cancel();
-      downloadStatusRef.current?.("Cancelling download...");
-      return;
-    }
+    if (!isActive || isEnqueueing) return;
     const selected = results[selectedIndex];
     if (!selected) return;
 
@@ -414,34 +411,39 @@ function SearchResults({
     }
 
     try {
-      setIsDownloading(true);
+      setIsEnqueueing(true);
       const target = await downloadService.resolveSearchTarget(selected);
       if (target.tracks.length === 0) {
         downloadStatusRef.current?.(`No tracks found for "${target.name}".`);
         return;
       }
 
-      downloadStatusRef.current?.(
-        `Downloading ${target.tracks.length} track(s) from "${target.name}"... (Shift+D to cancel)`,
+      const { queuePosition } = await downloadQueue.enqueue(
+        target.name,
+        target.tracks,
       );
-      const summary = await downloadService.downloadTracks(target.tracks, {
-        onProgress: info => {
-          downloadStatusRef.current?.(formatDownloadProgress(info));
-        },
-      });
       downloadStatusRef.current?.(
-        summary.cancelled > 0
-          ? `Cancelled. Downloaded ${summary.downloaded}, skipped ${summary.skipped}, failed ${summary.failed}, cancelled ${summary.cancelled}.`
-          : `Downloaded ${summary.downloaded}, skipped ${summary.skipped}, failed ${summary.failed}.`,
+        formatDownloadQueuedMessage({
+          name: target.name,
+          trackCount: target.tracks.length,
+          queuePosition,
+        }),
       );
     } catch (error) {
       downloadStatusRef.current?.(
-        error instanceof Error ? error.message : "Download failed.",
+        error instanceof Error ? error.message : "Failed to queue download.",
       );
     } finally {
-      setIsDownloading(false);
+      setIsEnqueueing(false);
     }
-  }, [downloadService, isActive, isDownloading, results, selectedIndex]);
+  }, [
+    downloadQueue,
+    downloadService,
+    isActive,
+    isEnqueueing,
+    results,
+    selectedIndex,
+  ]);
 
   const enqueueSelected = useCallback(() => {
     if (!isActive) return;

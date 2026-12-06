@@ -9,8 +9,9 @@ import { usePlayer } from "../../hooks/usePlayer.ts";
 import { usePlaylist } from "../../hooks/usePlaylist.ts";
 import { useTerminalSize } from "../../hooks/useTerminalSize.ts";
 import { useTheme } from "../../hooks/useTheme.ts";
+import { getDownloadQueueService } from "../../services/download/download-queue.service.ts";
 import { getDownloadService } from "../../services/download/download.service.ts";
-import { formatDownloadProgress } from "../../utils/download-progress.ts";
+import { formatDownloadQueuedMessage } from "../../utils/download-queue-message.ts";
 import { formatTime, truncate } from "../../utils/format.ts";
 import { resolveKeybinding } from "../../utils/keybinding-resolver.ts";
 
@@ -20,6 +21,7 @@ export default function PlaylistList() {
   const { dispatch } = useNavigation();
   const { columns, rows } = useTerminalSize();
   const downloadService = getDownloadService();
+  const downloadQueue = getDownloadQueueService();
   const { playlists, createPlaylist, renamePlaylist, deletePlaylist } =
     usePlaylist();
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -29,7 +31,7 @@ export default function PlaylistList() {
   );
   const [renameValue, setRenameValue] = useState("");
   const [downloadStatus, setDownloadStatus] = useState<string | null>(null);
-  const [isDownloading, setIsDownloading] = useState(false);
+  const [isEnqueueing, setIsEnqueueing] = useState(false);
   const [radioStatus, setRadioStatus] = useState<string | null>(null);
   const [playStatus, setPlayStatus] = useState<string | null>(null);
   const [viewingPlaylistId, setViewingPlaylistId] = useState<string | null>(
@@ -210,12 +212,7 @@ export default function PlaylistList() {
   }, [deletePlaylist, isRenaming, playlists, selectedIndex, viewingTracks]);
 
   const handleDownload = useCallback(async () => {
-    if (isRenaming || viewingTracks) return;
-    if (isDownloading || downloadService.isDownloading()) {
-      downloadService.cancel();
-      setDownloadStatus("Cancelling download...");
-      return;
-    }
+    if (isRenaming || viewingTracks || isEnqueueing) return;
     const playlist = playlists[selectedIndex];
     if (!playlist) return;
 
@@ -233,31 +230,30 @@ export default function PlaylistList() {
       return;
     }
 
-    setDownloadStatus(
-      `Downloading ${target.tracks.length} track(s) from "${playlist.name}"... (Shift+D to cancel)`,
-    );
     try {
-      setIsDownloading(true);
-      const summary = await downloadService.downloadTracks(target.tracks, {
-        onProgress: info => {
-          setDownloadStatus(formatDownloadProgress(info));
-        },
-      });
+      setIsEnqueueing(true);
+      const { queuePosition } = await downloadQueue.enqueue(
+        target.name,
+        target.tracks,
+      );
       setDownloadStatus(
-        summary.cancelled > 0
-          ? `Cancelled. Downloaded ${summary.downloaded}, skipped ${summary.skipped}, failed ${summary.failed}, cancelled ${summary.cancelled}.`
-          : `Downloaded ${summary.downloaded}, skipped ${summary.skipped}, failed ${summary.failed}.`,
+        formatDownloadQueuedMessage({
+          name: target.name,
+          trackCount: target.tracks.length,
+          queuePosition,
+        }),
       );
     } catch (error) {
       setDownloadStatus(
-        error instanceof Error ? error.message : "Failed to download playlist.",
+        error instanceof Error ? error.message : "Failed to queue download.",
       );
     } finally {
-      setIsDownloading(false);
+      setIsEnqueueing(false);
     }
   }, [
+    downloadQueue,
     downloadService,
-    isDownloading,
+    isEnqueueing,
     isRenaming,
     playlists,
     selectedIndex,
@@ -499,7 +495,7 @@ export default function PlaylistList() {
               <Text color={theme.colors.text}>m</Text> radio |{" "}
               <Text color={theme.colors.text}>r</Text> rename |{" "}
               <Text color={theme.colors.text}>c</Text> create |{" "}
-              <Text color={theme.colors.text}>Shift+D</Text> download |{" "}
+              <Text color={theme.colors.text}>Shift+D</Text> queue download |{" "}
               <Text color={theme.colors.text}>D</Text> delete |{" "}
               <Text color={theme.colors.text}>Esc</Text> back
             </>
