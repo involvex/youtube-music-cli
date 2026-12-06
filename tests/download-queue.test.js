@@ -11,6 +11,8 @@ import {
 } from "../source/services/download/download-queue.service.ts";
 import { formatDownloadQueuedMessage } from "../source/utils/download-queue-message.ts";
 
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
 function track(videoId) {
   return {
     videoId,
@@ -23,7 +25,7 @@ let tempDir = null;
 
 afterEach(async () => {
   // Let any in-flight worker persist settle before deleting the temp dir.
-  await Bun.sleep(30);
+  await sleep(30);
   resetDownloadQueueServiceForTests();
   setDownloadQueueFilePathForTests(null);
   if (tempDir) {
@@ -84,7 +86,7 @@ test("download-queue: enqueue persists pending jobs and reports queue position",
     expect(second.job.tracks.map(t => t.videoId)).toEqual(["b", "c"]);
 
     // Allow worker to drain.
-    await Bun.sleep(50);
+    await sleep(50);
 
     const raw = JSON.parse(readFileSync(queuePath, "utf8"));
     expect(Array.isArray(raw.jobs)).toBe(true);
@@ -127,7 +129,7 @@ test("download-queue: moveJob reorders only pending jobs", async () => {
     const c = await queue.enqueue("C", [track("c")]);
 
     // First job becomes active; B and C stay pending.
-    await Bun.sleep(20);
+    await sleep(20);
     const pendingIds = queue
       .getJobs()
       .filter(job => job.status === "pending")
@@ -147,7 +149,7 @@ test("download-queue: moveJob reorders only pending jobs", async () => {
     expect(await queue.moveJob(a.job.id, 1)).toBe(false);
   } finally {
     release();
-    await Bun.sleep(20);
+    await sleep(20);
     downloadService.downloadTracks = original;
   }
 });
@@ -173,7 +175,7 @@ test("download-queue: clearFinished removes completed jobs only", async () => {
 
   try {
     await queue.enqueue("Done", [track("z")]);
-    await Bun.sleep(40);
+    await sleep(40);
     expect(queue.getJobs().some(job => job.status === "completed")).toBe(true);
 
     const removed = await queue.clearFinished();

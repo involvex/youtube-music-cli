@@ -93,7 +93,6 @@ export interface ImmersiveAppOptions {
   discoMode?: boolean;
 }
 
-let immersiveDownloadInProgress = false;
 const sleepTimerState = createSleepTimerState();
 
 function getPlaybackOptions(volume: number) {
@@ -1075,7 +1074,7 @@ export async function startImmersiveApp(
       const added = await favoritesManager.toggle(track);
       return added ? "Added to favorites" : "Removed from favorites";
     },
-    onDownloadSearchResult: async (result: SearchResult, _onProgress) => {
+    onDownloadSearchResult: async (result: SearchResult) => {
       const downloadService = getDownloadService();
       const downloadQueue = getDownloadQueueService();
 
@@ -1085,7 +1084,6 @@ export async function startImmersiveApp(
       }
 
       try {
-        immersiveDownloadInProgress = true;
         const target = await downloadService.resolveSearchTarget(result);
         if (target.tracks.length === 0) {
           return `No tracks found for "${target.name}".`;
@@ -1106,8 +1104,6 @@ export async function startImmersiveApp(
         return error instanceof Error
           ? error.message
           : "Failed to queue download.";
-      } finally {
-        immersiveDownloadInProgress = false;
       }
     },
     getSavedPlaylists: () => loadPlaylists(),
