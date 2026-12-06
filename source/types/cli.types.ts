@@ -9,6 +9,7 @@ export interface Flags {
   shuffle?: boolean;
   repeat?: string;
   playTrack?: string;
+  playStdin?: boolean;
   searchQuery?: string;
   playPlaylist?: string;
   showSuggestions?: boolean;
