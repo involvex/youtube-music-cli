@@ -24,7 +24,7 @@ export default function HomeLayout() {
   const { dispatch } = useNavigation();
   const { history } = useHistory();
   const { favorites, toggleFavorite } = useFavorites();
-  const { state: playerState, play, startRadio } = usePlayer();
+  const { state: playerState, play, playQueue, startRadio } = usePlayer();
   const { columns } = useTerminalSize();
   const offlineState = getOfflineState();
   const showNetworkStatus = getConfigService().get("showNetworkStatus") ?? true;
@@ -68,10 +68,10 @@ export default function HomeLayout() {
     if (favorites.length === 0) {
       return;
     }
-    const randomIndex = Math.floor(Math.random() * favorites.length);
-    const track = favorites[randomIndex];
+    const startIndex = Math.floor(Math.random() * favorites.length);
+    const track = favorites[startIndex];
     if (track) {
-      play(track, { clearQueue: true });
+      playQueue(favorites, track, startIndex);
     }
   };
 

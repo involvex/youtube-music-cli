@@ -104,6 +104,32 @@ test("player IPC: end-file error ends the track", async () => {
   await waitFor(() => events.some(event => event.eof));
 });
 
+test("player IPC: end-file quit does not surface eof", async () => {
+  const { socket, events } = await attachPlayer();
+  socket.write(
+    JSON.stringify({
+      event: "end-file",
+      reason: "quit",
+    }) + "\n",
+  );
+
+  await delay(80);
+  expect(events.some(event => event.eof)).toBe(false);
+});
+
+test("player IPC: end-file stop does not surface eof", async () => {
+  const { socket, events } = await attachPlayer();
+  socket.write(
+    JSON.stringify({
+      event: "end-file",
+      reason: "stop",
+    }) + "\n",
+  );
+
+  await delay(80);
+  expect(events.some(event => event.eof)).toBe(false);
+});
+
 test("player IPC: multi-byte UTF-8 split across chunks is decoded intact", async () => {
   const { socket, events } = await attachPlayer();
   const text = "Ünïcødé ♪ 歌";

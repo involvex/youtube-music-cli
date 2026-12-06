@@ -212,13 +212,16 @@ function App() {
       return;
     }
     const start = Math.floor(Math.random() * favorites.length);
-    const rotated = [...favorites.slice(start), ...favorites.slice(0, start)];
-    const first = rotated[0];
-    if (!first) {
+    const track = favorites[start];
+    if (!track) {
       return;
     }
-    sendCommand({ category: "SET_QUEUE", queue: rotated });
-    sendCommand({ category: "PLAY", track: first });
+    sendCommand({
+      category: "PLAY_QUEUE",
+      queue: favorites,
+      track,
+      position: start,
+    });
   };
 
   const isCurrentFavorite = Boolean(

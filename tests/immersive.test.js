@@ -950,6 +950,47 @@ test(
 );
 
 test(
+  "random favorite start index advances to next favorite with repeat off",
+  async () => {
+    const {
+      advanceQueue,
+      createInitialImmersiveState,
+      resolveRandomFavoriteStartIndex,
+      setQueue,
+    } = await import("../source/immersive/state/queue-state.ts");
+    const { shouldIgnoreEofWhileAdvancing } =
+      await import("../source/services/player/mpv-event-policy.ts");
+
+    const favorites = [
+      { videoId: "a", title: "A", artists: [] },
+      { videoId: "b", title: "B", artists: [] },
+      { videoId: "c", title: "C", artists: [] },
+    ];
+    const startIndex = resolveRandomFavoriteStartIndex(favorites.length);
+    const state = createInitialImmersiveState({
+      repeat: "off",
+      autoplay: false,
+    });
+    setQueue(state, favorites, startIndex);
+
+    expect(state.queueIndex).toBe(startIndex);
+    expect(state.queue.length).toBe(3);
+
+    const next = advanceQueue(state);
+    if (startIndex < favorites.length - 1) {
+      expect(next?.videoId).toBe(favorites[startIndex + 1]?.videoId);
+      expect(next?.videoId).not.toBe(favorites[startIndex]?.videoId);
+    } else {
+      expect(next).toBe(null);
+    }
+
+    expect(shouldIgnoreEofWhileAdvancing(true)).toBe(true);
+    expect(shouldIgnoreEofWhileAdvancing(false)).toBe(false);
+  },
+  { timeout: 60000 },
+);
+
+test(
   "appendTracksForAutoplay appends without reshuffling playback order",
   async () => {
     const { appendTracksForAutoplay, createInitialImmersiveState, setQueue } =

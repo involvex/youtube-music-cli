@@ -96,3 +96,18 @@ test("mpv-event-policy: debounces EOF advance", async () => {
     shouldDebounceAdvance(-ADVANCE_DEBOUNCE_MS, ADVANCE_DEBOUNCE_MS - 1),
   ).toBe(false);
 });
+
+test("mpv-event-policy: only natural end-file reasons advance the queue", async () => {
+  const { isNaturalEndFileReason, shouldIgnoreEofWhileAdvancing } =
+    await import("../source/services/player/mpv-event-policy.ts");
+
+  expect(isNaturalEndFileReason("eof")).toBe(true);
+  expect(isNaturalEndFileReason("error")).toBe(true);
+  expect(isNaturalEndFileReason(undefined)).toBe(true);
+  expect(isNaturalEndFileReason("stop")).toBe(false);
+  expect(isNaturalEndFileReason("quit")).toBe(false);
+  expect(isNaturalEndFileReason("redirect")).toBe(false);
+
+  expect(shouldIgnoreEofWhileAdvancing(true)).toBe(true);
+  expect(shouldIgnoreEofWhileAdvancing(false)).toBe(false);
+});

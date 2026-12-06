@@ -98,6 +98,7 @@ export function playerReducer(
         mediaSource: null,
         currentTrack: action.track,
         isPlaying: true,
+        isLoading: true,
         progress: 0,
         error: null,
         playRequestId: state.playRequestId + 1,
@@ -307,8 +308,9 @@ export function playerReducer(
           action.queue.length,
           position,
         ),
-        currentTrack: action.track,
+        currentTrack: action.queue[position] ?? action.track,
         isPlaying: true,
+        isLoading: true,
         progress: 0,
         error: null,
         playRequestId: state.playRequestId + 1,
@@ -672,9 +674,16 @@ function PlayerManager() {
     }
   }, [state.isPlaying]);
 
-  // Sync ref outside of render via effect so the event handler always sees the latest videoId
+  // Sync ref outside of render via effect so the event handler always sees the latest videoId.
+  // Drop self-heal marks only when the track changes so a healed song cannot
+  // re-enter the heal loop on the next no-progress EOF.
   useEffect(() => {
-    currentVideoIdForEventsRef.current = state.currentTrack?.videoId;
+    const nextId = state.currentTrack?.videoId;
+    const previousId = currentVideoIdForEventsRef.current;
+    if (previousId && previousId !== nextId) {
+      selfHealedVideoIdsRef.current.delete(previousId);
+    }
+    currentVideoIdForEventsRef.current = nextId;
   });
 
   useEffect(() => {
@@ -746,11 +755,6 @@ function PlayerManager() {
       if (event.timePos !== undefined) {
         hasProgress = true;
         lastProgressAtRef.current = Date.now();
-        const playingId = currentVideoIdForEventsRef.current;
-        if (playingId && event.timePos > 0) {
-          // Playback works, so allow a future failure to heal again.
-          selfHealedVideoIdsRef.current.delete(playingId);
-        }
         if (event.timePos > 0) {
           if (loadingStartedAtRef.current > 0) {
             loadingStartedAtRef.current = 0;
@@ -1018,6 +1022,9 @@ function PlayerManager() {
       videoId: track.videoId,
     });
 
+    const isCurrentPlayRequest = (): boolean =>
+      lastPlayedRequestId.current === myRequestId;
+
     const loadAndPlayTrack = async () => {
       // If a detached background session exists for this exact track, reattach
       // to the still-running mpv process instead of spawning a new one.
@@ -1048,14 +1055,14 @@ function PlayerManager() {
       }
       // Streaming URL resolution takes seconds; the queue may have moved on
       // meanwhile (EOF from the previous file advancing twice). Never start
-      // playback for a request that is no longer current.
-      if (lastPlayedRequestId.current !== myRequestId) {
+      // playback for a request that is no longer current — and never clear
+      // isAdvancing for a newer request that owns the transition.
+      if (!isCurrentPlayRequest()) {
         logger.debug("PlayerManager", "Skipping stale playback start", {
           videoId: track.videoId,
           requestId: myRequestId,
           latestRequestId: lastPlayedRequestId.current,
         });
-        isAdvancingRef.current = false;
         return;
       }
       // Intentional user pause/stop during resolve: abort. A stale mpv pause
@@ -1066,7 +1073,9 @@ function PlayerManager() {
           "Skipping playback start after pause/stop during resolve",
           { videoId: track.videoId },
         );
-        isAdvancingRef.current = false;
+        if (isCurrentPlayRequest()) {
+          isAdvancingRef.current = false;
+        }
         return;
       }
       dispatch({
@@ -1083,6 +1092,9 @@ function PlayerManager() {
             trackId: track.videoId,
             currentUrl: trackUrl,
           });
+          if (!isCurrentPlayRequest()) {
+            return;
+          }
           config.clearBackgroundPlaybackState();
           dispatch({ category: "SET_LOADING", loading: false });
           logger.info("PlayerManager", "Reattached to background mpv session");
@@ -1100,6 +1112,13 @@ function PlayerManager() {
         }
       }
 
+      if (!isCurrentPlayRequest() || !isPlayingRef.current) {
+        if (isCurrentPlayRequest()) {
+          isAdvancingRef.current = false;
+        }
+        return;
+      }
+
       dispatch({ category: "SET_LOADING", loading: true });
       loadingStartedAtRef.current = Date.now();
 
@@ -1107,6 +1126,9 @@ function PlayerManager() {
       const RETRY_DELAY_MS = 1500;
 
       for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        if (!isCurrentPlayRequest()) {
+          return;
+        }
         try {
           logger.debug("PlayerManager", "Starting playback with mpv", {
             videoId: track.videoId,
@@ -1171,6 +1193,10 @@ function PlayerManager() {
             mpvExtraArgs: config.get("mpvExtraArgs"),
           });
 
+          if (!isCurrentPlayRequest()) {
+            return;
+          }
+
           logger.info("PlayerManager", "Playback started successfully", {
             attempt,
             source: resolved.source,
@@ -1186,6 +1212,10 @@ function PlayerManager() {
           // pause=true events after play() resolves are still suppressed.
           return; // Success
         } catch (error) {
+          if (!isCurrentPlayRequest()) {
+            return;
+          }
+
           logger.error("PlayerManager", "Failed to load track", {
             error: error instanceof Error ? error.message : String(error),
             track: { title: track.title, videoId: track.videoId },
@@ -1208,6 +1238,9 @@ function PlayerManager() {
               );
               const fallbackConfig = getConfigService();
               const streamUrl = await musicService.getStreamUrl(track.videoId);
+              if (!isCurrentPlayRequest()) {
+                return;
+              }
               await playerService.play(streamUrl, {
                 volume: state.volume,
                 speed: state.speed ?? 1,
@@ -1224,9 +1257,15 @@ function PlayerManager() {
                 trackId: track.videoId,
                 mpvExtraArgs: fallbackConfig.get("mpvExtraArgs"),
               });
+              if (!isCurrentPlayRequest()) {
+                return;
+              }
               dispatch({ category: "SET_LOADING", loading: false });
               return;
             } catch (streamError) {
+              if (!isCurrentPlayRequest()) {
+                return;
+              }
               logger.error(
                 "PlayerManager",
                 "Stream URL fallback after bot check failed",
@@ -1237,6 +1276,8 @@ function PlayerManager() {
                       : String(streamError),
                 },
               );
+              loadingStartedAtRef.current = 0;
+              isAdvancingRef.current = false;
               dispatch({
                 category: "SET_ERROR",
                 error: formatPlaybackErrorMessage(error, {
@@ -1254,7 +1295,7 @@ function PlayerManager() {
             } catch {
               // Keep the previous URL; the retry will surface the error.
             }
-            if (lastPlayedRequestId.current !== myRequestId) {
+            if (!isCurrentPlayRequest()) {
               return;
             }
           }
@@ -1266,11 +1307,12 @@ function PlayerManager() {
               delayMs: RETRY_DELAY_MS,
             });
             await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
-            if (lastPlayedRequestId.current !== myRequestId) {
+            if (!isCurrentPlayRequest()) {
               return;
             }
           } else {
             loadingStartedAtRef.current = 0;
+            isAdvancingRef.current = false;
             dispatch({
               category: "SET_ERROR",
               error: `${formatPlaybackErrorMessage(error, {

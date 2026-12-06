@@ -402,6 +402,34 @@ class WebServerManager {
           this.internalState.queuePosition = 0;
         }
         break;
+      case "PLAY_QUEUE": {
+        if (!action.queue || action.queue.length === 0 || !action.track) {
+          break;
+        }
+        const position = Math.max(
+          0,
+          Math.min(
+            action.position ?? 0,
+            action.queue.length === 0 ? 0 : action.queue.length - 1,
+          ),
+        );
+        this.internalState.playbackMode = "youtube";
+        this.internalState.currentStation = null;
+        this.internalState.streamNowPlaying = null;
+        this.internalState.queue = action.queue;
+        this.internalState.queuePosition = position;
+        this.internalState.explicitQueueLength = action.queue.length;
+        this.internalState.currentTrack =
+          action.queue[position] ?? action.track;
+        this.internalState.isPlaying = true;
+        this.internalState.isLoading = true;
+        this.internalState.progress = 0;
+        this.internalState.error = null;
+        if (this.internalState.currentTrack) {
+          this.playTrackMedia(this.internalState.currentTrack);
+        }
+        break;
+      }
       case "ADD_TO_QUEUE":
         if (action.track) {
           this.internalState.queue = [

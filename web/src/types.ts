@@ -99,6 +99,7 @@ export interface PlayerAction {
     | "TOGGLE_REPEAT"
     | "TOGGLE_AUTOPLAY"
     | "SET_QUEUE"
+    | "PLAY_QUEUE"
     | "ADD_TO_QUEUE"
     | "REMOVE_FROM_QUEUE"
     | "CLEAR_QUEUE"
