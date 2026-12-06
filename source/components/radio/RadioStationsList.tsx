@@ -61,9 +61,7 @@ function buildRows(
     }
   }
 
-  const localStations = builtins.filter(
-    station => !pinnedIds.has(station.id),
-  );
+  const localStations = builtins.filter(station => !pinnedIds.has(station.id));
   if (localStations.length > 0) {
     rows.push({ kind: "header", id: "hdr-local", label: "Local" });
     for (const station of localStations) {

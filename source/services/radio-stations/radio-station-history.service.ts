@@ -137,9 +137,9 @@ export function recordRadioStationPlay(station: RadioStation): void {
   const withoutDupes = historyEntries.filter(
     entry => entry.station.id !== station.id,
   );
-  historyEntries = [
-    { station, playedAt },
-    ...withoutDupes,
-  ].slice(0, MAX_ENTRIES);
+  historyEntries = [{ station, playedAt }, ...withoutDupes].slice(
+    0,
+    MAX_ENTRIES,
+  );
   writeHistoryFile(historyEntries);
 }
