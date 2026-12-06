@@ -1,3 +1,12 @@
+## [0.3.17](https://github.com/involvex/youtube-music-cli/compare/v0.3.16...v0.3.17) (2026-12-06)
+
+### Features
+
+- **cli:** export persisted playback queue with `ymc queue export` ([#103](https://github.com/involvex/youtube-music-cli/issues/103))
+- **radio:** recent internet radio station history in the Radio Browser TUI ([#104](https://github.com/involvex/youtube-music-cli/issues/104))
+- **playlists:** stats line when browsing saved playlist tracks ([#105](https://github.com/involvex/youtube-music-cli/issues/105))
+- **cli:** `ymc play --stdin` for pipeline playback of IDs/URLs ([#106](https://github.com/involvex/youtube-music-cli/issues/106))
+
 ## [0.3.16](https://github.com/involvex/youtube-music-cli/compare/v0.3.15...v0.3.16) (2026-12-06)
 
 ### Features
