@@ -7,8 +7,8 @@ import { useNavigation } from "../../hooks/useNavigation.ts";
 import { useTheme } from "../../hooks/useTheme.ts";
 import {
   COOKIE_LOGIN_HINT,
+  DEVICE_LOGIN_UNSUPPORTED_MESSAGE,
   getAuthService,
-  OAUTH_UNSUPPORTED_MESSAGE,
 } from "../../services/auth/auth.service.ts";
 import { resolveKeybinding } from "../../utils/keybinding-resolver.ts";
 
@@ -126,7 +126,7 @@ export default function LoginView() {
           ) : (
             <>
               <Box flexDirection="column">
-                {OAUTH_UNSUPPORTED_MESSAGE.split("\n").map(line => (
+                {DEVICE_LOGIN_UNSUPPORTED_MESSAGE.split("\n").map(line => (
                   <Text
                     key={line}
                     color="yellow"

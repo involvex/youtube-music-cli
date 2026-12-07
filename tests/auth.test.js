@@ -512,7 +512,7 @@ test(
 );
 
 test("auth: OAuth sessions are rejected for the account library with a cookie hint", async () => {
-  const { getAuthService, OAUTH_UNSUPPORTED_MESSAGE } =
+  const { getAuthService, DEVICE_LOGIN_UNSUPPORTED_MESSAGE } =
     await import("../source/services/auth/auth.service.ts");
   const { assertAccountLibraryAuth, AccountLibraryAuthError } =
     await import("../source/services/youtube-music/account-library.ts");
@@ -527,8 +527,12 @@ test("auth: OAuth sessions are rejected for the account library with a cookie hi
 
   try {
     expect(() => assertAccountLibraryAuth()).toThrow(AccountLibraryAuthError);
-    expect(() => assertAccountLibraryAuth()).toThrow(OAUTH_UNSUPPORTED_MESSAGE);
-    expect(OAUTH_UNSUPPORTED_MESSAGE).toContain("--cookies-from-browser");
+    expect(() => assertAccountLibraryAuth()).toThrow(
+      DEVICE_LOGIN_UNSUPPORTED_MESSAGE,
+    );
+    expect(DEVICE_LOGIN_UNSUPPORTED_MESSAGE).toContain(
+      "--cookies-from-browser",
+    );
 
     // Cookie sessions are still accepted
     authService.saveCredentials({

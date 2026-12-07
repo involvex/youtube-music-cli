@@ -1,7 +1,7 @@
 import type { Track } from "../../types/youtube-music.types.ts";
 import {
+  DEVICE_LOGIN_UNSUPPORTED_MESSAGE,
   getAuthService,
-  OAUTH_UNSUPPORTED_MESSAGE,
 } from "../auth/auth.service.ts";
 import { logger } from "../logger/logger.service.ts";
 
@@ -112,7 +112,7 @@ export function assertAccountLibraryAuth(): void {
 
   // TV OAuth tokens are rejected (HTTP 400) for YouTube Music requests
   if (status.method === "oauth2") {
-    throw new AccountLibraryAuthError(OAUTH_UNSUPPORTED_MESSAGE);
+    throw new AccountLibraryAuthError(DEVICE_LOGIN_UNSUPPORTED_MESSAGE);
   }
 }
 
