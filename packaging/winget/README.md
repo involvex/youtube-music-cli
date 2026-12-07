@@ -38,6 +38,16 @@ pwsh scripts/generate-winget-manifest.ps1 -Tag $tag -InstallerUrl $url -Installe
 
 On each published release, `.github/workflows/winget-manifest.yml` performs the same steps and commits the new version folder to `main`. It does **not** open a PR against `microsoft/winget-pkgs`.
 
+### Manual workflow dispatch
+
+GitHub loads `workflow_dispatch` from the **branch/tag you select in “Use workflow from”**, not from the release tag input. Always run from `main` (where the workflow exists), and pass the release tag as the input:
+
+```powershell
+gh workflow run "Update WinGet manifests" --ref main -f tag=v0.3.18
+```
+
+Selecting an older tag (e.g. `v0.3.18`) fails with *Workflow does not exist or does not have a workflow_dispatch trigger in this tag* when that tag was cut before the workflow landed.
+
 ## Submit to the WinGet Community Repository (manual)
 
 Do **not** enable auto-submit in CI until the package is listed and you explicitly want PRs on every release.
