@@ -1,3 +1,4 @@
+import type { RadioStation } from "./radio-station.types.ts";
 import type { Track } from "./youtube-music.types.ts";
 
 export interface TopTrack {
@@ -12,10 +13,26 @@ export interface TopArtist {
   uniqueTracks: number;
 }
 
+export interface TopGenre {
+  name: string;
+  playCount: number;
+}
+
+export interface TopStationStats {
+  station: RadioStation;
+  tuneIns: number;
+}
+
 export interface ListeningTimeBucket {
   date: string;
   playCount: number;
   minutes: number;
+}
+
+export interface PeakBucket {
+  key: string;
+  label: string;
+  playCount: number;
 }
 
 export interface ListeningStats {
@@ -30,4 +47,13 @@ export interface ListeningStats {
   longestStreak: number;
   firstPlayDate: string | null;
   averageDailyMinutes: number;
+}
+
+export interface ListeningReport extends ListeningStats {
+  topGenres: TopGenre[];
+  topRadioStations: TopStationStats[];
+  topLiveStreams: TopStationStats[];
+  peakMonth: PeakBucket | null;
+  busiestWeekday: PeakBucket | null;
+  highlight: string | null;
 }

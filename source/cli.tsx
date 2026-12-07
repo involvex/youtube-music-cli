@@ -121,6 +121,10 @@ const cli = meow(
 	  $ youtube-music-cli stats                   Print listening statistics
 	  $ youtube-music-cli stats --share           Print + copy share card
 	  $ youtube-music-cli stats --export [path]   Write share card to file
+	  $ youtube-music-cli stats --recap           Write + open HTML recap
+	  $ youtube-music-cli recap                   Same as stats --recap
+	  $ youtube-music-cli recap --year 2025       Open on a calendar year
+	  $ youtube-music-cli recap --all --no-open   All-time deck, write only
 
 	📋 Queue Commands
 	  $ youtube-music-cli queue export [format] [path]   Export persisted queue (json|m3u8|both)
@@ -275,6 +279,21 @@ const cli = meow(
       export: {
         type: "string",
       },
+      recap: {
+        type: "boolean",
+        default: false,
+      },
+      year: {
+        type: "number",
+      },
+      all: {
+        type: "boolean",
+        default: false,
+      },
+      noOpen: {
+        type: "boolean",
+        default: false,
+      },
       // Config backup flags
       backupCompress: {
         type: "boolean",
@@ -345,42 +364,23 @@ if (command === "logs") {
   }
 }
 
-// Handle stats command
-if (command === "stats") {
-  const { loadHistory } = await import("./services/history/history.service.ts");
-  const { computeStats } = await import("./services/stats/stats.service.ts");
-  const {
-    STATS_SHARE_DEFAULT_PATH,
-    copyTextToClipboard,
-    formatStatsShareCard,
-    writeStatsShareFile,
-  } = await import("./services/stats/stats-share.ts");
-
-  const entries = await loadHistory();
-  const stats = computeStats(entries);
-  const card = formatStatsShareCard(stats);
-  console.log(card);
-
-  if (cli.flags.share) {
-    const copied = await copyTextToClipboard(card);
-    console.log(
-      copied
-        ? "\n(Copied share card to clipboard)"
-        : "\n(Clipboard unavailable — use --export to write a file)",
-    );
-  }
+// Handle stats / recap commands
+if (command === "stats" || command === "recap") {
+  const { runStatsCommand } = await import("./services/stats/stats-cli.ts");
 
   const exportFlag = cli.flags.export as string | undefined;
   const wantsExport =
     exportFlag !== undefined || process.argv.includes("--export");
-  if (wantsExport) {
-    const outPath =
-      typeof exportFlag === "string" && exportFlag.length > 0
-        ? exportFlag
-        : STATS_SHARE_DEFAULT_PATH;
-    const written = await writeStatsShareFile(card, outPath);
-    console.log(`\nExported share card to ${written}`);
-  }
+  const yearFlag = cli.flags.year as number | undefined;
+  const wantsRecap = command === "recap" || Boolean(cli.flags.recap);
+
+  await runStatsCommand({
+    share: Boolean(cli.flags.share),
+    exportPath: wantsExport ? (exportFlag ?? true) : undefined,
+    recap: wantsRecap,
+    year: cli.flags.all ? "all" : yearFlag,
+    openRecap: !cli.flags.noOpen,
+  });
 
   process.exit(0);
 }

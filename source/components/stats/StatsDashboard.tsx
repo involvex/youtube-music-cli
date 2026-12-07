@@ -1,26 +1,76 @@
 import { Box, Text } from "ink";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useKeyBinding } from "../../hooks/useKeyboard.ts";
 import { useNavigation } from "../../hooks/useNavigation.ts";
 import { useTheme } from "../../hooks/useTheme.ts";
+import { getRadioStationHistoryEntries } from "../../services/radio-stations/radio-station-history.service.ts";
+import {
+  ensureArtistGenres,
+  getArtistGenreMap,
+} from "../../services/stats/artist-genre.service.ts";
+import { buildListeningReport } from "../../services/stats/listening-report.ts";
 import {
   copyTextToClipboard,
   formatStatsShareCard,
   writeStatsShareFile,
 } from "../../services/stats/stats-share.ts";
+import { useHistory } from "../../stores/history.store.tsx";
 import { useStats } from "../../stores/stats.store.tsx";
+import type { ListeningReport } from "../../types/stats.types.ts";
 import { resolveKeybinding } from "../../utils/keybinding-resolver.ts";
 import ListeningTimeline from "./ListeningTimeline.tsx";
 import StatsOverview from "./StatsOverview.tsx";
 import TopArtistsList from "./TopArtistsList.tsx";
+import TopGenresList from "./TopGenresList.tsx";
+import TopStationsList from "./TopStationsList.tsx";
 import TopTracksList from "./TopTracksList.tsx";
 
 export default function StatsDashboard() {
   const { theme } = useTheme();
   const { stats } = useStats();
+  const { history } = useHistory();
   const { dispatch } = useNavigation();
   const [status, setStatus] = useState<string | null>(null);
+  const [genreByArtist, setGenreByArtist] = useState<
+    Map<string, string | null>
+  >(() => new Map());
+  const radioEntries = useMemo(() => getRadioStationHistoryEntries(), []);
+
+  const report: ListeningReport = useMemo(
+    () =>
+      buildListeningReport({
+        entries: history,
+        radioEntries,
+        genreByArtist,
+      }),
+    [history, radioEntries, genreByArtist],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void (async () => {
+      const cached = await getArtistGenreMap();
+      if (!cancelled) {
+        setGenreByArtist(cached);
+      }
+
+      const names = stats.topArtists.map(artist => artist.name);
+      if (names.length === 0) {
+        return;
+      }
+
+      const refreshed = await ensureArtistGenres(names);
+      if (!cancelled) {
+        setGenreByArtist(new Map(refreshed));
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [stats.topArtists]);
 
   useKeyBinding(resolveKeybinding("BACK"), () => {
     dispatch({ category: "GO_BACK" });
@@ -28,7 +78,7 @@ export default function StatsDashboard() {
 
   const shareToClipboard = useCallback(() => {
     void (async () => {
-      const card = formatStatsShareCard(stats);
+      const card = formatStatsShareCard(report);
       const copied = await copyTextToClipboard(card);
       setStatus(
         copied
@@ -36,15 +86,15 @@ export default function StatsDashboard() {
           : "Clipboard unavailable — press E to export to a file",
       );
     })();
-  }, [stats]);
+  }, [report]);
 
   const exportToFile = useCallback(() => {
     void (async () => {
-      const card = formatStatsShareCard(stats);
+      const card = formatStatsShareCard(report);
       const filePath = await writeStatsShareFile(card);
       setStatus(`Exported share card to ${filePath}`);
     })();
-  }, [stats]);
+  }, [report]);
 
   useKeyBinding(["s"], shareToClipboard);
   useKeyBinding(["e"], exportToFile);
@@ -113,6 +163,15 @@ export default function StatsDashboard() {
 
       <TopTracksList tracks={stats.topTracks} />
       <TopArtistsList artists={stats.topArtists} />
+      <TopGenresList genres={report.topGenres} />
+      <TopStationsList
+        title="Radio Channels"
+        stations={report.topRadioStations}
+      />
+      <TopStationsList
+        title="Live Streams"
+        stations={report.topLiveStreams}
+      />
       <ListeningTimeline buckets={stats.listeningByDay} />
 
       {status ? (
@@ -123,7 +182,7 @@ export default function StatsDashboard() {
 
       <Box marginTop={1}>
         <Text color={theme.colors.dim}>
-          Esc back • O reopen • S share (clipboard) • E export file
+          Esc back · O reopen · S share (clipboard) · E export file
         </Text>
       </Box>
     </Box>

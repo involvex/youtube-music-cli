@@ -13,12 +13,14 @@ import type {
   RadioStationHistoryEntry,
   RadioStationHistoryFile,
 } from "../../types/radio-station.types.ts";
+import type { TopStationStats } from "../../types/stats.types.ts";
 import { CONFIG_DIR } from "../../utils/constants.ts";
 import { logger } from "../logger/logger.service.ts";
 
 const HISTORY_FILE = join(CONFIG_DIR, "radio-station-history.json");
 const SCHEMA_VERSION = 1;
-const MAX_ENTRIES = 30;
+const MAX_PLAY_LOG = 5000;
+const MAX_RECENTS = 30;
 
 let historyPathOverride: string | null = null;
 let hydrated = false;
@@ -127,19 +129,75 @@ function hydrateHistory(): readonly RadioStationHistoryEntry[] {
   return historyEntries;
 }
 
+export function getRadioStationHistoryEntries(): readonly RadioStationHistoryEntry[] {
+  return hydrateHistory();
+}
+
 export function getRadioStationHistory(): readonly RadioStation[] {
-  return hydrateHistory().map(entry => entry.station);
+  const seen = new Set<string>();
+  const unique: RadioStation[] = [];
+
+  for (const entry of hydrateHistory()) {
+    if (seen.has(entry.station.id)) {
+      continue;
+    }
+    seen.add(entry.station.id);
+    unique.push(entry.station);
+    if (unique.length >= MAX_RECENTS) {
+      break;
+    }
+  }
+
+  return unique;
+}
+
+export function getRadioStationTuneIns(limit: number = 10): TopStationStats[] {
+  return computeStationTuneIns(hydrateHistory(), "radio", limit);
+}
+
+export function getLiveStreamTuneIns(limit: number = 10): TopStationStats[] {
+  return computeStationTuneIns(hydrateHistory(), "live", limit);
+}
+
+export function computeStationTuneIns(
+  entries: readonly RadioStationHistoryEntry[],
+  kind: "radio" | "live" | "all" = "all",
+  limit: number = 10,
+): TopStationStats[] {
+  const map = new Map<string, { station: RadioStation; tuneIns: number }>();
+
+  for (const entry of entries) {
+    const isLive = entry.station.source === "live-catalog";
+    if (kind === "radio" && isLive) {
+      continue;
+    }
+    if (kind === "live" && !isLive) {
+      continue;
+    }
+
+    const existing = map.get(entry.station.id);
+    if (existing) {
+      existing.tuneIns++;
+      existing.station = entry.station;
+    } else {
+      map.set(entry.station.id, {
+        station: entry.station,
+        tuneIns: 1,
+      });
+    }
+  }
+
+  return [...map.values()]
+    .sort((a, b) => b.tuneIns - a.tuneIns)
+    .slice(0, limit);
 }
 
 export function recordRadioStationPlay(station: RadioStation): void {
   hydrateHistory();
   const playedAt = new Date().toISOString();
-  const withoutDupes = historyEntries.filter(
-    entry => entry.station.id !== station.id,
-  );
-  historyEntries = [{ station, playedAt }, ...withoutDupes].slice(
+  historyEntries = [{ station, playedAt }, ...historyEntries].slice(
     0,
-    MAX_ENTRIES,
+    MAX_PLAY_LOG,
   );
   writeHistoryFile(historyEntries);
 }
