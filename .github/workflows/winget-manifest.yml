@@ -18,7 +18,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Always checkout main so commits land on the default branch. Tag/release
+      # refs often predate this workflow and leave the job on a detached HEAD.
       - uses: actions/checkout@v7
+        with:
+          ref: main
 
       - name: Resolve release asset
         id: assets
@@ -27,6 +31,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "${{ inputs.tag || github.event.release.tag_name || github.ref_name }}"
+          if ($tag -notmatch '^v') { $tag = "v$tag" }
           Write-Host "Resolving CLI asset for tag: $tag"
 
           $maxAttempts = 36
