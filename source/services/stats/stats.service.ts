@@ -47,7 +47,7 @@ function computeTopTracks(entries: HistoryEntry[], limit: number): TopTrack[] {
     }));
 }
 
-function computeTopArtists(
+export function computeTopArtists(
   entries: HistoryEntry[],
   limit: number,
 ): TopArtist[] {

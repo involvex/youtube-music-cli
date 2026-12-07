@@ -31,6 +31,8 @@ import {
 } from "../source/services/radio-stations/radio-favorites.service.ts";
 import {
   getRadioStationHistory,
+  getRadioStationHistoryEntries,
+  getRadioStationTuneIns,
   recordRadioStationPlay,
   resetRadioStationHistoryForTests,
   setRadioStationHistoryPathForTests,
@@ -176,6 +178,12 @@ test("radio station history records recent plays", () => {
 
   const recent = getRadioStationHistory();
   expect(recent.map(s => s.id)).toEqual(["swr3", "rockland-kl"]);
+  expect(getRadioStationHistoryEntries()).toHaveLength(3);
+  const tuneIns = getRadioStationTuneIns();
+  expect(tuneIns.find(item => item.station.id === "swr3")?.tuneIns).toBe(2);
+  expect(tuneIns.find(item => item.station.id === "rockland-kl")?.tuneIns).toBe(
+    1,
+  );
 
   rmSync(dir, { recursive: true, force: true });
 });

@@ -20,6 +20,7 @@ export const COMMANDS = [
   "config",
   "update",
   "stats",
+  "recap",
   "smart-playlist",
   "login",
   "logout",
@@ -140,8 +141,8 @@ _ymc_completions() {
             return ;;
         login|logout|whoami)
             return ;;
-        stats)
-            COMPREPLY=($(compgen -W "--share --export" -- "$cur"))
+        stats|recap)
+            COMPREPLY=($(compgen -W "--share --export --recap --year --all --no-open" -- "$cur"))
             return ;;
         --cookies-file)
             COMPREPLY=($(compgen -f -- "$cur"))
@@ -271,11 +272,15 @@ ${commandEntries}
             )
             _describe 'config commands' config_cmds
             return ;;
-        stats)
+        stats|recap)
             local -a stats_opts
             stats_opts=(
                 '--share[Print + copy share card]'
                 '--export[Write share card to file]:path:_files'
+                '--recap[Write HTML recap and open it]'
+                '--year[Open recap on a calendar year]:year:'
+                '--all[Open all-time recap deck]'
+                '--no-open[Write recap without opening a browser]'
             )
             _describe 'stats options' stats_opts
             return ;;
@@ -389,8 +394,8 @@ $ymcCompleterBlock = {
         'whoami' {
             return
         }
-        'stats' {
-            $statsFlags = @('--share', '--export')
+        { $_ -in 'stats', 'recap' } {
+            $statsFlags = @('--share', '--export', '--recap', '--year', '--all', '--no-open')
             $statsFlags | Where-Object { $_ -like "$wordToComplete*" } |
                 ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
             return
@@ -516,6 +521,10 @@ complete -c ymc -l fix -d 'Auto-fix config issues'
 complete -c ymc -l verbose -s V -d 'Enable verbose logging output'
 complete -c ymc -l share -d 'Print + copy stats share card'
 complete -c ymc -l export -d 'Write stats share card to file' -r -F
+complete -c ymc -l recap -d 'Write HTML listening recap and open it'
+complete -c ymc -l year -d 'Open recap on a calendar year' -r
+complete -c ymc -l all -d 'Open all-time recap deck'
+complete -c ymc -l no-open -d 'Write recap without opening a browser'
 
 # Also register for youtube-music-cli
 complete -c youtube-music-cli -w ymc
@@ -543,6 +552,7 @@ function getCommandDescription(cmd: string): string {
     config: "Manage configuration",
     update: "Check for updates and auto-update",
     stats: "Print listening statistics",
+    recap: "Write and open an HTML listening recap",
     "smart-playlist": "List or refresh history-based smart playlists",
     login: "Sign in to YouTube Music",
     logout: "Sign out and remove credentials",

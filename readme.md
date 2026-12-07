@@ -33,7 +33,7 @@ A powerful Terminal User Interface (TUI) music player for YouTube Music
 - 🌐 **Web Companion** - Browser UI with synced playback controls (`--web`); included in every production build
 - 🔗 **Playlist Sync** - Pull YouTube Music playlists with `ymc sync`, push local membership edits with `ymc sync push`; search and list saved playlists
 - 💾 **Downloads** - Queue tracks/playlists/artists with `Shift+D` (manager: `Ctrl+Shift+D`) or `ymc download` (yt-dlp resume)
-- 📊 **Listening Stats** - Press `o` for totals, top tracks/artists, streaks; share with `S` / `E` or `ymc stats --share`
+- 📊 **Listening Stats** - Press `o` for totals, top tracks/artists/genres, radio & live tune-ins, streaks; share with `S` / `E` or `ymc stats --share`; open an HTML year-in-review with `ymc recap`
 - 🏷️ **Metadata Tagging** - Auto-tag title/artist/album with optional cover art
 - ⚡️ **Shell Completions** - `ymc completions <bash|zsh|powershell|fish>` emits scripts you can source or save so the CLI (also available as `ymc`) tab-completes subcommands and flags
 
