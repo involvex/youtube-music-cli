@@ -1,0 +1,39 @@
+name: Validate WinGet manifests
+
+on:
+  pull_request:
+    paths:
+      - "packaging/winget/**"
+      - ".github/workflows/winget-validate.yml"
+  push:
+    branches: [main]
+    paths:
+      - "packaging/winget/**"
+      - ".github/workflows/winget-validate.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate WinGet manifest folders
+        shell: pwsh
+        run: |
+          $root = 'packaging/winget/manifests/i/Involvex/YoutubeMusicCli'
+          if (-not (Test-Path $root)) {
+            Write-Error "Manifest root missing: $root"
+            exit 1
+          }
+          $versions = Get-ChildItem -Path $root -Directory | Sort-Object Name
+          if ($versions.Count -eq 0) {
+            Write-Error 'No version directories under manifest root'
+            exit 1
+          }
+          foreach ($dir in $versions) {
+            Write-Host "winget validate --manifest $($dir.FullName)"
+            winget validate --manifest $dir.FullName
+          }
