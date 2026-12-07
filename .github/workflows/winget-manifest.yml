@@ -1,0 +1,98 @@
+name: Update WinGet manifests
+
+on:
+  release:
+    types: [published]
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (vX.Y.Z)
+        required: true
+
+jobs:
+  update-manifests:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve release asset
+        id: assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ inputs.tag || github.event.release.tag_name || github.ref_name }}"
+          Write-Host "Resolving CLI asset for tag: $tag"
+
+          $maxAttempts = 36
+          $attempt = 0
+          $cliAsset = $null
+          while ($attempt -lt $maxAttempts) {
+            $assets = gh release view $tag --json assets --jq '[.assets[] | select(.name == "youtube-music-cli-windows-x64.exe") | {name, url}]' 2>$null
+            if ($assets -and $assets.Trim() -ne '' -and $assets -ne '[]') {
+              $assetsArray = $assets | ConvertFrom-Json
+              $cliAsset = $assetsArray | Select-Object -First 1
+              if ($cliAsset) {
+                Write-Host "Found CLI asset on attempt $($attempt + 1)/$maxAttempts"
+                break
+              }
+            }
+            $attempt++
+            Write-Host "Release asset not ready yet (attempt $attempt/$maxAttempts), waiting 10s..."
+            Start-Sleep -Seconds 10
+          }
+
+          if (-not $cliAsset) {
+            Write-Error "youtube-music-cli-windows-x64.exe not found for tag $tag"
+            exit 1
+          }
+
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+          echo "installer_url=$($cliAsset.url)" >> $env:GITHUB_OUTPUT
+
+      - name: Download asset and compute SHA256
+        id: hashes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tempDir = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\winget-assets" -Force
+          $installerPath = Join-Path $tempDir 'youtube-music-cli-windows-x64.exe'
+          gh release download "${{ steps.assets.outputs.tag }}" --pattern 'youtube-music-cli-windows-x64.exe' --dir $tempDir --clobber
+          $hash = (Get-FileHash -Path $installerPath -Algorithm SHA256).Hash.ToUpper()
+          Write-Host "Installer SHA256: $hash"
+          echo "installer_sha256=$hash" >> $env:GITHUB_OUTPUT
+
+      - name: Generate manifest files
+        shell: pwsh
+        run: |
+          $version = '${{ steps.assets.outputs.tag }}'.TrimStart('v')
+          $outDir = "packaging/winget/manifests/i/Involvex/YoutubeMusicCli/$version"
+          pwsh scripts/generate-winget-manifest.ps1 `
+            -Tag "${{ steps.assets.outputs.tag }}" `
+            -InstallerUrl "${{ steps.assets.outputs.installer_url }}" `
+            -InstallerSha256 "${{ steps.hashes.outputs.installer_sha256 }}" `
+            -OutputDir $outDir
+          winget validate --manifest $outDir
+
+      # Submission to microsoft/winget-pkgs is intentionally manual — see packaging/winget/README.md
+      # Optional future automation (disabled): vedantmgoyal9/winget-releaser requires an accepted
+      # package in winget-pkgs first and always opens a PR there; do not enable without review.
+
+      - name: Commit manifest updates
+        shell: pwsh
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add packaging/winget/manifests/
+          if (git diff --quiet --staged) {
+            Write-Host 'No manifest changes to commit'
+            exit 0
+          }
+          git commit -m "chore(winget): update manifests for ${{ steps.assets.outputs.tag }}"
+          git push

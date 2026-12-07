@@ -154,6 +154,16 @@ brew tap involvex/youtube-music-cli https://github.com/involvex/youtube-music-cl
 brew install youtube-music-cli
 ```
 
+### WinGet (Windows)
+
+After the package is accepted in [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs):
+
+```powershell
+winget install Involvex.YoutubeMusicCli
+```
+
+Manifests are maintained under `packaging/winget/` in this repository. Until WinGet lists the package, use Scoop, the install script, or GitHub Releases.
+
 ### Scoop (Windows)
 
 ```powershell

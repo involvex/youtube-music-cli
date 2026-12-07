@@ -93,6 +93,16 @@ brew tap involvex/youtube-music-cli https://github.com/involvex/youtube-music-cl
 brew install youtube-music-cli
 ```
 
+### WinGet (Windows)
+
+Once listed in the WinGet Community Repository:
+
+```powershell
+winget install Involvex.YoutubeMusicCli
+```
+
+Source manifests live in this repo under `packaging/winget/`. You still need **mpv** and **yt-dlp** on your PATH (see prerequisites). Until WinGet approval, use Scoop or the install scripts below.
+
 ### Scoop (Windows)
 
 ```powershell
