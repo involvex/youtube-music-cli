@@ -79,6 +79,7 @@
     "@jellybrick/mpris-service": "^2.2.4",
     "ansi-escapes": "^7.3.0",
     "discord-rpc": "^4.0.1",
+    "get-east-asian-width": "^1.7.0",
     "ink": "8.0.0",
     "ink-table": "^3.1.0",
     "ink-text-input": "^6.0.0",
@@ -88,6 +89,7 @@
     "play-sound": "^1.1.6",
     "react": "19.3.1",
     "string-width": "^9.0.0",
+    "strip-ansi": "^7.2.0",
     "ws": "^8.23.0",
     "yaml": "^2.9.1",
     "youtubei.js": "^18.3.0"
