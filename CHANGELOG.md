@@ -1,3 +1,17 @@
+## [0.3.19](https://github.com/involvex/youtube-music-cli/compare/v0.3.18...v0.3.19) (2026-12-07)
+
+### Bug Fixes
+
+- **security:** rename OAUTH_UNSUPPORTED_MESSAGE to clear CodeQL false positive ([300866c](https://github.com/involvex/youtube-music-cli/commit/300866caeb3b66ca1e7f707b6f84a5b6a90c31c0))
+- stop Random Favorite from looping the first track ([bd3635b](https://github.com/involvex/youtube-music-cli/commit/bd3635bd4d2c8f205139633f4e2d1593a8da07aa))
+- **winget:** checkout main in manifest workflow so release commits can push ([dccce08](https://github.com/involvex/youtube-music-cli/commit/dccce08adcc3954b38fae4edc560be2397dbc535))
+- **winget:** restore template placeholders and document dispatch-from-main ([a8bf569](https://github.com/involvex/youtube-music-cli/commit/a8bf5692bf4c1812bfeee23d34e900ce0d13a6ee))
+- **winget:** use spaced placeholder syntax in manifest templates ([3de55ff](https://github.com/involvex/youtube-music-cli/commit/3de55ff1f0165ff129137bb06941457f15aaef59))
+
+### Features
+
+- **stats:** fix share clipboard and add genres, radio, and HTML recap ([#118](https://github.com/involvex/youtube-music-cli/issues/118)) ([7bb15a1](https://github.com/involvex/youtube-music-cli/commit/7bb15a10498fdfb6e0c77ed73257c138205ad536))
+
 ## [0.3.18](https://github.com/involvex/youtube-music-cli/compare/v0.3.16...v0.3.18) (2026-12-06)
 
 ### Features
