@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
 
 PackageIdentifier: Involvex.YoutubeMusicCli
-PackageVersion: {{VERSION}}
+PackageVersion: { { VERSION } }
 PackageLocale: en-US
 Publisher: involvex
 PublisherUrl: https://github.com/involvex
@@ -20,7 +20,7 @@ Tags:
   - terminal
   - youtube
   - youtube-music
-ReleaseNotesUrl: {{RELEASE_NOTES_URL}}
+ReleaseNotesUrl: { { RELEASE_NOTES_URL } }
 Documentations:
   - DocumentLabel: Documentation
     DocumentUrl: https://involvex.github.io/youtube-music-cli/

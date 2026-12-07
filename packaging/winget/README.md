@@ -46,7 +46,7 @@ GitHub loads `workflow_dispatch` from the **branch/tag you select in “Use work
 gh workflow run "Update WinGet manifests" --ref main -f tag=v0.3.18
 ```
 
-Selecting an older tag (e.g. `v0.3.18`) fails with *Workflow does not exist or does not have a workflow_dispatch trigger in this tag* when that tag was cut before the workflow landed.
+Selecting an older tag (e.g. `v0.3.18`) fails with _Workflow does not exist or does not have a workflow_dispatch trigger in this tag_ when that tag was cut before the workflow landed.
 
 ## Submit to the WinGet Community Repository (manual)
 
