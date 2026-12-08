@@ -36,6 +36,24 @@ export function truncate(text: string, maxLength: number): string {
   return truncateToWidth(text, maxLength);
 }
 
+/** Single-line playlist row: "12. Name (16 tracks)" within a display-width budget. */
+export function formatPlaylistListRow(
+  index: number,
+  total: number,
+  name: string,
+  trackCount: number,
+  maxWidth: number,
+): string {
+  const indexWidth = Math.max(1, String(Math.max(total, 1)).length);
+  const prefix = `${String(index + 1).padStart(indexWidth)}. `;
+  const suffix = ` (${trackCount} tracks)`;
+  const nameWidth = Math.max(
+    1,
+    maxWidth - stringWidth(prefix) - stringWidth(suffix),
+  );
+  return `${prefix}${truncateToWidth(name, nameWidth)}${suffix}`;
+}
+
 export function truncateToWidth(text: string, maxWidth: number): string {
   if (maxWidth <= 0) {
     return "";

@@ -13,6 +13,10 @@ import { useYouTubeMusic } from "./hooks/useYouTubeMusic.ts";
 import { getConfigService } from "./services/config/config.service.ts";
 import { getNotificationService } from "./services/notification/notification.service.ts";
 import { loadPlayerState } from "./services/player-state/player-state.service.ts";
+import {
+  findPlaylistById,
+  playlistIdsMatch,
+} from "./services/sync/sync.service.ts";
 import { ChatProvider } from "./stores/chat.store.tsx";
 import { FavoritesProvider } from "./stores/favorites.store.tsx";
 import { HistoryProvider } from "./stores/history.store.tsx";
@@ -35,7 +39,7 @@ function Initializer({
   isBooted: boolean;
 }) {
   const { dispatch } = useNavigation();
-  const { play, dispatch: playerDispatch, startRadio } = usePlayer();
+  const { play, playQueue, dispatch: playerDispatch, startRadio } = usePlayer();
   const { getTrack, getPlaylist } = useYouTubeMusic();
   const didResumeRef = useRef(false);
   const didLaunchRef = useRef(false);
@@ -145,13 +149,46 @@ function Initializer({
     } else if (flags?.playPlaylist) {
       didLaunchRef.current = true;
       dispatch({ category: "NAVIGATE", view: VIEW.PLAYLISTS });
-      void getPlaylist(flags.playPlaylist).then(playlist => {
-        if (playlist) {
-          dispatch({ category: "SET_SELECTED_PLAYLIST", index: 0 });
+      void (async () => {
+        const localPlaylists = getConfigService().get("playlists") ?? [];
+        const local = findPlaylistById(localPlaylists, flags.playPlaylist!);
+        const playlist =
+          local && local.tracks.length > 0
+            ? local
+            : await getPlaylist(flags.playPlaylist!);
+        const firstTrack = playlist?.tracks[0];
+        if (!playlist || !firstTrack) {
+          getNotificationService().notify(
+            "Play failed",
+            `No playable tracks found in playlist: ${flags.playPlaylist}`,
+          );
+          return;
         }
-      });
+
+        const localIndex = localPlaylists.findIndex(p =>
+          playlistIdsMatch(p.playlistId, playlist.playlistId),
+        );
+        if (localIndex >= 0) {
+          dispatch({
+            category: "SET_SELECTED_PLAYLIST",
+            index: localIndex,
+          });
+        }
+
+        playQueue([...playlist.tracks], firstTrack, 0);
+        getNotificationService().notify("Playing playlist", playlist.name);
+      })();
     }
-  }, [isBooted, flags, dispatch, play, getTrack, getPlaylist, startRadio]);
+  }, [
+    isBooted,
+    flags,
+    dispatch,
+    play,
+    playQueue,
+    getTrack,
+    getPlaylist,
+    startRadio,
+  ]);
 
   useEffect(() => {
     if (!flags?.continue || didResumeRef.current) {
@@ -204,6 +241,7 @@ function Initializer({
 function HeadlessLayout({ flags }: { flags?: Flags }) {
   const {
     play,
+    playQueue,
     pause,
     resume,
     next,
@@ -264,9 +302,16 @@ function HeadlessLayout({ flags }: { flags?: Flags }) {
       }
 
       if (flags?.playPlaylist) {
-        const playlist = await getPlaylist(flags.playPlaylist);
+        const local = findPlaylistById(
+          getConfigService().get("playlists") ?? [],
+          flags.playPlaylist,
+        );
+        const playlist =
+          local && local.tracks.length > 0
+            ? local
+            : await getPlaylist(flags.playPlaylist);
         const firstTrack = playlist?.tracks[0];
-        if (!firstTrack) {
+        if (!playlist || !firstTrack) {
           console.error(
             `No playable tracks found in playlist: ${flags.playPlaylist}`,
           );
@@ -274,7 +319,7 @@ function HeadlessLayout({ flags }: { flags?: Flags }) {
           return;
         }
 
-        play(firstTrack, { clearQueue: true });
+        playQueue([...playlist.tracks], firstTrack, 0);
         console.log(`Playing playlist "${playlist.name}": ${firstTrack.title}`);
         return;
       }
@@ -332,6 +377,7 @@ function HeadlessLayout({ flags }: { flags?: Flags }) {
   }, [
     flags,
     play,
+    playQueue,
     playStream,
     pause,
     resume,
