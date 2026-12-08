@@ -100,4 +100,5 @@ jobs:
             exit 0
           }
           git commit -m "chore(winget): update manifests for ${{ steps.assets.outputs.tag }}"
-          git push
+          git pull --rebase origin main
+          git push origin main
