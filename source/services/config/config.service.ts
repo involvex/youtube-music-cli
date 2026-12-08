@@ -31,20 +31,22 @@ import {
 } from "../web/web-config-policy.ts";
 
 const MAX_BACKUPS = 5;
-const BACKUP_DIR = CONFIG_DIR;
 const BACKUP_PREFIX = "config.json.bak.";
 const CONFIG_FILE_MODE = 0o600;
+
+let configPathOverride: string | null = null;
 
 class ConfigService {
   private configPath: string;
   private configDir: string;
   private config: Config;
   private saveLock = Promise.resolve();
+  private lastSaveError: Error | null = null;
   private legacyFavoriteIds: string[] = [];
 
-  constructor() {
-    this.configDir = CONFIG_DIR;
-    this.configPath = CONFIG_FILE;
+  constructor(configPath = configPathOverride ?? CONFIG_FILE) {
+    this.configPath = configPath;
+    this.configDir = path.dirname(configPath);
     this.config = this.load() || this.getDefaultConfig();
     if (this.legacyFavoriteIds.length > 0) {
       void this.saveAsync();
@@ -131,19 +133,19 @@ class ConfigService {
 
   private tryRecoverFromBackup(): Config | null {
     try {
-      if (!existsSync(BACKUP_DIR)) return null;
+      if (!existsSync(this.configDir)) return null;
 
-      const files = readdirSync(BACKUP_DIR)
+      const files = readdirSync(this.configDir)
         .filter(f => f.startsWith(BACKUP_PREFIX))
         .map(f => ({
           file: f,
-          time: statSync(path.join(BACKUP_DIR, f)).mtimeMs,
+          time: statSync(path.join(this.configDir, f)).mtimeMs,
         }))
         .sort((a, b) => b.time - a.time);
 
       for (const { file } of files) {
         try {
-          const backupPath = path.join(BACKUP_DIR, file);
+          const backupPath = path.join(this.configDir, file);
           const data = readFileSync(backupPath, "utf-8");
           const parsed = JSON.parse(data) as Record<string, unknown>;
 
@@ -175,7 +177,7 @@ class ConfigService {
     try {
       const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
       const backupName = `${BACKUP_PREFIX}${timestamp}`;
-      const backupPath = path.join(BACKUP_DIR, backupName);
+      const backupPath = path.join(this.configDir, backupName);
       await copyFile(this.configPath, backupPath);
 
       // Clean old backups
@@ -187,12 +189,12 @@ class ConfigService {
 
   private async cleanOldBackups(): Promise<void> {
     try {
-      const files = await readdir(BACKUP_DIR);
+      const files = await readdir(this.configDir);
       const backups = files
         .filter(f => f.startsWith(BACKUP_PREFIX))
         .map(async f => ({
           file: f,
-          time: (await statSync(path.join(BACKUP_DIR, f))).mtimeMs,
+          time: (await statSync(path.join(this.configDir, f))).mtimeMs,
         }));
 
       const resolved = await Promise.all(backups);
@@ -200,7 +202,7 @@ class ConfigService {
 
       for (const backup of resolved.slice(MAX_BACKUPS)) {
         try {
-          await unlink(path.join(BACKUP_DIR, backup.file));
+          await unlink(path.join(this.configDir, backup.file));
         } catch {
           // Ignore
         }
@@ -218,6 +220,19 @@ class ConfigService {
 
   save(): void {
     void this.saveAsync();
+  }
+
+  /**
+   * Wait for the in-flight async save chain to finish.
+   * Throws if the latest save failed (so CLI can exit non-zero).
+   */
+  async flush(): Promise<void> {
+    await this.saveLock;
+    if (this.lastSaveError) {
+      const error = this.lastSaveError;
+      this.lastSaveError = null;
+      throw error;
+    }
   }
 
   private async saveAsync(): Promise<void> {
@@ -271,7 +286,10 @@ class ConfigService {
           await new Promise(resolve => setTimeout(resolve, 50 * attempts));
         }
       }
+      this.lastSaveError = null;
     } catch (error) {
+      this.lastSaveError =
+        error instanceof Error ? error : new Error(formatError(error));
       console.error("Failed to save config:", formatError(error));
     } finally {
       releaseLock();
@@ -529,4 +547,13 @@ export function getConfigService(): ConfigService {
   }
 
   return configServiceInstance;
+}
+
+export function resetConfigServiceForTests(): void {
+  configServiceInstance = null;
+}
+
+export function setConfigPathForTests(filePath: string | null): void {
+  configPathOverride = filePath;
+  configServiceInstance = null;
 }

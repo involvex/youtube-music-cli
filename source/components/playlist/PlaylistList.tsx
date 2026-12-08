@@ -13,7 +13,11 @@ import { getDownloadQueueService } from "../../services/download/download-queue.
 import { getDownloadService } from "../../services/download/download.service.ts";
 import { useHistory } from "../../stores/history.store.tsx";
 import { formatDownloadQueuedMessage } from "../../utils/download-queue-message.ts";
-import { formatTime, truncate } from "../../utils/format.ts";
+import {
+  formatPlaylistListRow,
+  formatTime,
+  truncate,
+} from "../../utils/format.ts";
 import { resolveKeybinding } from "../../utils/keybinding-resolver.ts";
 import {
   computePlaylistStats,
@@ -307,7 +311,14 @@ export default function PlaylistList() {
     void handleDownload();
   });
 
-  const maxVisible = Math.max(5, rows - 14);
+  const statusLineCount = [
+    lastCreated,
+    playStatus,
+    downloadStatus,
+    radioStatus,
+  ].filter(Boolean).length;
+  // Reserve chrome for header, help, optional status, borders, and player bar.
+  const maxVisible = Math.max(5, rows - 14 - statusLineCount);
   const start = Math.max(
     0,
     Math.min(
@@ -315,8 +326,9 @@ export default function PlaylistList() {
       Math.max(0, playlists.length - maxVisible),
     ),
   );
-  const indexWidth = String(playlists.length).length;
-  const nameWidth = Math.max(12, columns - indexWidth - 18);
+  // Border + MainLayout padding + list/row padding leaves ~8 cols of chrome.
+  const rowMaxWidth = Math.max(20, columns - 8);
+  const visiblePlaylists = playlists.slice(start, start + maxVisible);
 
   if (viewingTracks && selectedPlaylist) {
     const playlistStats = computePlaylistStats(selectedPlaylist, history);
@@ -438,20 +450,26 @@ export default function PlaylistList() {
           flexDirection="column"
           height={maxVisible}
           overflow="hidden"
-          contentOffsetY={start}
           flexShrink={0}
         >
-          {playlists.map((playlist, index) => {
+          {visiblePlaylists.map((playlist, offset) => {
+            const index = start + offset;
             const isSelected = index === selectedIndex;
             const rowIsRenaming =
               renamingPlaylistId === playlist.playlistId && isSelected;
             const rowBackground = isSelected
               ? theme.colors.secondary
               : undefined;
-            const trackLabel = `(${playlist.tracks.length} tracks)`;
             const displayName = rowIsRenaming
               ? `${renameValue}_`
               : playlist.name;
+            const line = formatPlaylistListRow(
+              index,
+              playlists.length,
+              displayName,
+              playlist.tracks.length,
+              rowMaxWidth,
+            );
 
             return (
               <Box
@@ -459,31 +477,16 @@ export default function PlaylistList() {
                 paddingX={1}
                 backgroundColor={rowBackground}
                 flexShrink={0}
+                height={1}
               >
-                <Text
-                  color={
-                    isSelected ? theme.colors.background : theme.colors.primary
-                  }
-                  bold={isSelected}
-                >
-                  {String(index + 1).padStart(indexWidth)}.
-                </Text>
-                <Text> </Text>
                 <Text
                   color={
                     isSelected ? theme.colors.background : theme.colors.text
                   }
                   bold={isSelected}
+                  wrap="truncate"
                 >
-                  {truncate(displayName, nameWidth)}
-                </Text>
-                <Text
-                  color={
-                    isSelected ? theme.colors.background : theme.colors.dim
-                  }
-                >
-                  {" "}
-                  {trackLabel}
+                  {line}
                 </Text>
               </Box>
             );

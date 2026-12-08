@@ -9,6 +9,10 @@ import type {
 import type { Playlist, Track } from "../../types/youtube-music.types.ts";
 import { getConfigService } from "../config/config.service.ts";
 import { logger } from "../logger/logger.service.ts";
+import {
+  normalizeYtmPlaylistId,
+  playlistIdsMatch,
+} from "../sync/sync.service.ts";
 import { getSpotifyImportService } from "./spotify.service.ts";
 import { getTrackMatcherService } from "./track-matcher.service.ts";
 import { getYouTubeImportService } from "./youtube-import.service.ts";
@@ -55,25 +59,45 @@ class ImportService {
   }
 
   /**
-   * Save imported playlist to config
+   * Save imported playlist to config.
+   * YouTube imports keep the source playlist id so sync/import share one row.
    */
-  private savePlaylist(name: string, tracks: Track[]): string {
+  private savePlaylist(
+    name: string,
+    tracks: Track[],
+    preferredId?: string,
+  ): string {
     const configService = getConfigService();
+    const playlistId =
+      preferredId && preferredId.trim().length > 0
+        ? preferredId.trim()
+        : this.generatePlaylistId();
     const playlist: Playlist = {
-      playlistId: this.generatePlaylistId(),
+      playlistId,
       name,
       tracks,
     };
 
-    // Get existing playlists and add the new one
     const existingPlaylists = configService.get("playlists") ?? [];
-    const updatedPlaylists = [...existingPlaylists, playlist];
+    const existingIndex = preferredId
+      ? existingPlaylists.findIndex(p =>
+          playlistIdsMatch(p.playlistId, playlistId),
+        )
+      : -1;
+
+    const updatedPlaylists =
+      existingIndex >= 0
+        ? existingPlaylists.map((entry, index) =>
+            index === existingIndex ? playlist : entry,
+          )
+        : [...existingPlaylists, playlist];
 
     configService.set("playlists", updatedPlaylists);
 
     logger.info("ImportService", "Playlist saved to config", {
       playlistId: playlist.playlistId,
       trackCount: tracks.length,
+      updated: existingIndex >= 0,
     });
 
     return playlist.playlistId;
@@ -101,6 +125,7 @@ class ImportService {
 
     let originalTracks: Array<SpotifyTrack | YouTubeTrack> = [];
     let playlistName = customName ?? `Imported ${source} playlist`;
+    let sourcePlaylistId: string | undefined;
 
     try {
       // Step 1: Fetch playlist
@@ -116,6 +141,10 @@ class ImportService {
 
         originalTracks = playlist.tracks;
         playlistName = customName ?? playlist.name;
+        sourcePlaylistId =
+          normalizeYtmPlaylistId(playlist.id) ||
+          normalizeYtmPlaylistId(urlOrId) ||
+          undefined;
       } else {
         const spotifyService = getSpotifyImportService();
         const playlist = await spotifyService.fetchPlaylist(urlOrId);
@@ -221,7 +250,11 @@ class ImportService {
         message: "Creating playlist...",
       });
 
-      const playlistId = this.savePlaylist(playlistName, matchedTracks);
+      const playlistId = this.savePlaylist(
+        playlistName,
+        matchedTracks,
+        sourcePlaylistId,
+      );
 
       // Final progress
       this.emitProgress({

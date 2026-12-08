@@ -24,6 +24,11 @@ import { getPlayerService } from "./services/player/player.service.ts";
 import { getPluginInstallerService } from "./services/plugin/plugin-installer.service.ts";
 import { getPluginRegistryService } from "./services/plugin/plugin-registry.service.ts";
 import { getPluginUpdaterService } from "./services/plugin/plugin-updater.service.ts";
+import {
+  findPlaylistById,
+  findPlaylistsByName,
+  resolveSyncPlaylistArg,
+} from "./services/sync/sync.service.ts";
 import { getVersionCheckService } from "./services/version-check/version-check.service.ts";
 import {
   DEFAULT_WEB_HOST,
@@ -72,8 +77,9 @@ const cli = meow(
 	  $ youtube-music-cli play <track-id|youtube-url>
 	  $ youtube-music-cli play --stdin            Play video IDs/URLs from stdin (one per line)
 	  $ youtube-music-cli search <query>
-	  $ youtube-music-cli playlist <playlist-id>
-	  $ youtube-music-cli sync <playlist-id|ytm-url>
+	  $ youtube-music-cli playlist <playlist-id|--name>
+	  $ youtube-music-cli playlist list
+	  $ youtube-music-cli sync <playlist-id|ytm-url|list-index>
 	  $ youtube-music-cli download <track-id|youtube-url|playlist-id>
 	  $ youtube-music-cli suggestions
 	  $ youtube-music-cli radio <track-id>
@@ -95,8 +101,14 @@ const cli = meow(
 	  $ youtube-music-cli import spotify <url-or-id>
 	  $ youtube-music-cli import youtube <url-or-id>
 
+	📋 Playlist Commands
+	  $ youtube-music-cli playlist list               List local playlists (id + name)
+	  $ youtube-music-cli playlist <playlist-id>      Play a local or remote playlist
+	  $ youtube-music-cli playlist --name "<name>"    Play a local playlist by exact name
+
 	📥 Sync Commands
 	  $ youtube-music-cli sync <playlist-id|ytm-url>    Pull a YTM playlist into local config
+	  $ youtube-music-cli sync <list-index>             Re-pull by number from sync list
 	  $ youtube-music-cli sync push <playlist-id>     Push local membership edits back to YTM
 	  $ youtube-music-cli sync search <query>         Search YTM playlists to sync
 	  $ youtube-music-cli sync list                   List locally synced playlists
@@ -942,7 +954,14 @@ async function runDirectPlaybackCommand(flags: Flags): Promise<void> {
 
     track = firstSong.data as Track;
   } else if (flags.playPlaylist) {
-    const playlist = await musicService.getPlaylist(flags.playPlaylist);
+    const local = findPlaylistById(
+      config.get("playlists") ?? [],
+      flags.playPlaylist,
+    );
+    const playlist =
+      local && local.tracks.length > 0
+        ? local
+        : await musicService.getPlaylist(flags.playPlaylist);
     track = playlist.tracks[0];
     if (!track) {
       throw new Error(
@@ -1183,9 +1202,38 @@ if (command === "plugins") {
   } else if (command === "search" && args[0]) {
     // Search for query
     (cli.flags as Flags).searchQuery = args.join(" ");
-  } else if (command === "playlist" && args[0]) {
-    // Play specific playlist
-    (cli.flags as Flags).playPlaylist = args[0];
+  } else if (command === "playlist") {
+    const playlistArg = args[0];
+    if (playlistArg === "list") {
+      // Handled below as a one-shot command
+    } else if (playlistArg) {
+      (cli.flags as Flags).playPlaylist = playlistArg;
+    } else if (typeof cli.flags.name === "string" && cli.flags.name.trim()) {
+      const matches = findPlaylistsByName(
+        getConfigService().get("playlists") ?? [],
+        cli.flags.name,
+      );
+      if (matches.length === 0) {
+        console.error(
+          `No local playlist named "${cli.flags.name.trim()}".\n` +
+            "List playlists with: ymc playlist list",
+        );
+        process.exit(1);
+      }
+      if (matches.length > 1) {
+        console.error(
+          `Multiple local playlists named "${cli.flags.name.trim()}":\n`,
+        );
+        for (const match of matches) {
+          console.error(
+            `  ${match.name} (${match.tracks.length} tracks) [${match.playlistId}]`,
+          );
+        }
+        console.error("\nPlay one by id: ymc playlist <playlist-id>");
+        process.exit(1);
+      }
+      (cli.flags as Flags).playPlaylist = matches[0]!.playlistId;
+    }
   } else if (command === "suggestions") {
     // Show suggestions
     (cli.flags as Flags).showSuggestions = true;
@@ -1236,7 +1284,23 @@ if (command === "plugins") {
       requiresImmediatePlayback(flags) &&
       (flags.headless || !isInteractiveTerminal);
 
-    if (shouldRunDirectPlayback) {
+    if (command === "playlist" && args[0] === "list") {
+      const playlists = getConfigService().get("playlists") ?? [];
+      if (playlists.length === 0) {
+        console.log("No local playlists found. Sync or import one with:");
+        console.log('  ymc sync "https://music.youtube.com/playlist?list=..."');
+        console.log("  ymc import youtube <url-or-id>");
+        process.exit(0);
+      }
+      console.log("Local playlists:\n");
+      for (let i = 0; i < playlists.length; i++) {
+        const p = playlists[i]!;
+        console.log(
+          `${i + 1}. ${p.name} (${p.tracks.length} tracks) [${p.playlistId}]`,
+        );
+      }
+      process.exit(0);
+    } else if (shouldRunDirectPlayback) {
       void (async () => {
         const dependencyCheck = await ensurePlaybackDependencies({
           interactive: isInteractiveTerminal,
@@ -1280,6 +1344,7 @@ if (command === "plugins") {
 
 Usage:
   ymc sync <playlist-id|ytm-url>   Pull a YTM playlist into local config
+  ymc sync <list-index>            Re-pull by number from sync list
   ymc sync push <playlist-id>      Push local membership edits back to YTM
   ymc sync search <query>          Search YTM playlists to sync
   ymc sync list                    List locally synced playlists
@@ -1297,6 +1362,7 @@ Options:
 Examples:
   ymc sync "https://music.youtube.com/playlist?list=VLPLm90DCMQmtlk26B3JPo9E1cJULsgeUNrP"
   ymc sync VLPLm90DCMQmtlk26B3JPo9E1cJULsgeUNrP --name "My Chill Mix"
+  ymc sync 1
   ymc sync push VLPLm90DCMQmtlk26B3JPo9E1cJULsgeUNrP
   ymc sync push VLPLm90DCMQmtlk26B3JPo9E1cJULsgeUNrP --on-conflict local
   ymc sync search "lofi hip hop"
@@ -1368,6 +1434,15 @@ Examples:
             process.exit(1);
           }
 
+          try {
+            await getConfigService().flush();
+          } catch (error) {
+            console.error(
+              `\n✗ Failed to save config: ${error instanceof Error ? error.message : String(error)}`,
+            );
+            process.exit(1);
+          }
+
           if (result.status === "noop") {
             console.log(
               `\n✓ Nothing to push for "${result.playlistName}" (already in sync).`,
@@ -1425,21 +1500,31 @@ Examples:
             process.exit(0);
           }
 
-          console.log(`\nFound ${results.length} playlists:\n`);
+          console.log(
+            `\nFound ${results.length} YouTube Music search results (not your local library):\n`,
+          );
           for (let i = 0; i < results.length; i++) {
             const p = results[i]!;
-            console.log(
-              `${i + 1}. ${p.name} (${p.tracks.length ?? 0} tracks) [${p.playlistId}]`,
-            );
+            console.log(`${i + 1}. ${p.name} [${p.playlistId}]`);
           }
 
           console.log("\nTo sync one of these, run: ymc sync <playlist-id>");
           process.exit(0);
         }
 
-        // Default: sync by ID/URL
-        const playlistId = subcommand;
+        // Default: sync by ID/URL or list index from `ymc sync list`
+        const resolved = resolveSyncPlaylistArg(
+          subcommand,
+          syncService.listPlaylists(),
+        );
+        const playlistId = resolved.playlistId;
         const customName = cli.flags.name;
+
+        if (resolved.fromIndex) {
+          console.log(
+            `  Using list index ${subcommand} → playlist id ${playlistId}`,
+          );
+        }
 
         const result = await syncService.syncPlaylist(
           playlistId,
@@ -1448,6 +1533,15 @@ Examples:
             console.log(`  ${progress.message}`);
           },
         );
+
+        try {
+          await getConfigService().flush();
+        } catch (error) {
+          console.error(
+            `\n✗ Failed to save config: ${error instanceof Error ? error.message : String(error)}`,
+          );
+          process.exit(1);
+        }
 
         const diffSummary = `+${result.added}/-${result.removed}/=${result.unchanged}`;
         if (result.wasUpdated) {
@@ -1459,6 +1553,7 @@ Examples:
             `\n✓ Synced playlist "${result.playlistName}" (${result.trackCount} tracks; ${diffSummary})`,
           );
         }
+        console.log(`Playlist id: ${result.playlistId}`);
         console.log("Saved to local config.");
         process.exit(0);
       })().catch(error => {
@@ -1496,8 +1591,18 @@ Examples:
             customName,
           );
 
+          try {
+            await getConfigService().flush();
+          } catch (error) {
+            console.error(
+              `\n✗ Failed to save config: ${error instanceof Error ? error.message : String(error)}`,
+            );
+            process.exit(1);
+          }
+
           console.log(`\n✓ Import completed!`);
           console.log(`  Playlist: ${result.playlistName}`);
+          console.log(`  Playlist id: ${result.playlistId}`);
           console.log(`  Matched: ${result.matched}/${result.total} tracks`);
 
           if (result.errors.length > 0) {

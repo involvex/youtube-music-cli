@@ -164,6 +164,61 @@ export function hasLocalMembershipChanges(
   return diff.localAdds.length > 0 || diff.localRemoves.length > 0;
 }
 
+export function playlistIdsMatch(a: string, b: string): boolean {
+  const left = a.trim();
+  const right = b.trim();
+  if (!left || !right) return false;
+  const leftNorm = left.replace(/^VL/, "");
+  const rightNorm = right.replace(/^VL/, "");
+  return (
+    left === right ||
+    left === rightNorm ||
+    left === `VL${rightNorm}` ||
+    leftNorm === rightNorm
+  );
+}
+
+export function findPlaylistById(
+  playlists: readonly Playlist[],
+  playlistId: string,
+): Playlist | undefined {
+  return playlists.find(p => playlistIdsMatch(p.playlistId, playlistId));
+}
+
+export function findPlaylistsByName(
+  playlists: readonly Playlist[],
+  name: string,
+): Playlist[] {
+  const needle = name.trim().toLowerCase();
+  if (!needle) return [];
+  return playlists.filter(p => p.name.trim().toLowerCase() === needle);
+}
+
+/**
+ * Resolve a sync CLI argument: a 1–4 digit list index maps to a saved
+ * playlist id when in range; otherwise treat the value as a YTM id/URL.
+ */
+export function resolveSyncPlaylistArg(
+  arg: string,
+  playlists: readonly Playlist[],
+): { playlistId: string; fromIndex: boolean } {
+  const trimmed = arg.trim();
+  if (/^\d{1,4}$/.test(trimmed)) {
+    const index = Number.parseInt(trimmed, 10) - 1;
+    if (index >= 0 && index < playlists.length) {
+      return {
+        playlistId: playlists[index]!.playlistId,
+        fromIndex: true,
+      };
+    }
+  }
+
+  return {
+    playlistId: normalizeYtmPlaylistId(trimmed),
+    fromIndex: false,
+  };
+}
+
 class SyncService {
   private getConfig() {
     return getConfigService();
@@ -483,17 +538,7 @@ class SyncService {
   }
 
   private findLocalPlaylist(playlistId: string): Playlist | undefined {
-    const playlists = this.listPlaylists();
-    const normalized = playlistId.replace(/^VL/, "");
-    return playlists.find(p => {
-      const id = p.playlistId;
-      return (
-        id === playlistId ||
-        id === normalized ||
-        id === `VL${normalized}` ||
-        id.replace(/^VL/, "") === normalized
-      );
-    });
+    return findPlaylistById(this.listPlaylists(), playlistId);
   }
 
   /**
@@ -510,16 +555,9 @@ class SyncService {
     const config = this.getConfig();
     const existingPlaylists = config.get("playlists") ?? [];
 
-    const existingIndex = existingPlaylists.findIndex(p => {
-      const id = p.playlistId;
-      const normalized = playlistId.replace(/^VL/, "");
-      return (
-        id === playlistId ||
-        id === normalized ||
-        id === `VL${normalized}` ||
-        id.replace(/^VL/, "") === normalized
-      );
-    });
+    const existingIndex = existingPlaylists.findIndex(p =>
+      playlistIdsMatch(p.playlistId, playlistId),
+    );
 
     let wasUpdated = false;
     let diff: PlaylistTrackDiff;

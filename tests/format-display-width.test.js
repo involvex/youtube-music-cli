@@ -4,6 +4,7 @@ import stringWidth from "string-width";
 
 import {
   formatIconLabel,
+  formatPlaylistListRow,
   truncate,
   truncateToWidth,
 } from "../source/utils/format.ts";
@@ -30,6 +31,24 @@ describe("truncateToWidth", () => {
   test("truncate() matches truncateToWidth()", () => {
     const text = "Test 🎵 mix";
     expect(truncate(text, 8)).toBe(truncateToWidth(text, 8));
+  });
+});
+
+describe("formatPlaylistListRow", () => {
+  test("keeps short rows intact", () => {
+    expect(formatPlaylistListRow(0, 9, "Chill", 16, 40)).toBe(
+      "1. Chill (16 tracks)",
+    );
+  });
+
+  test("pads index to the total's width and stays within maxWidth", () => {
+    const longName =
+      "AI: Fox Stevenson style electronic music - upbeat drum and bass, dubstep, electro house with melodic vocals and energetic drops";
+    const row = formatPlaylistListRow(39, 50, longName, 20, 80);
+    expect(row.startsWith("40. ")).toBe(true);
+    expect(row.endsWith(" (20 tracks)")).toBe(true);
+    expect(stringWidth(row)).toBeLessThanOrEqual(80);
+    expect(row.includes("\n")).toBe(false);
   });
 });
 

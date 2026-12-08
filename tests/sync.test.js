@@ -3,9 +3,13 @@ import { expect, test } from "bun:test";
 import {
   diffPlaylistMembership,
   diffPlaylistTracks,
+  findPlaylistById,
+  findPlaylistsByName,
   hasLocalMembershipChanges,
   hasMembershipConflict,
   normalizeYtmPlaylistId,
+  playlistIdsMatch,
+  resolveSyncPlaylistArg,
   trackVideoIds,
 } from "../source/services/sync/sync.service.ts";
 
@@ -164,4 +168,75 @@ test("sync: hasMembershipConflict is false when nothing changed", () => {
   const diff = diffPlaylistMembership(["a", "b"], ["b", "a"], ["a", "b"]);
   expect(hasMembershipConflict(diff)).toBe(false);
   expect(hasLocalMembershipChanges(diff)).toBe(false);
+});
+
+function playlist(playlistId, name = playlistId) {
+  return {
+    playlistId,
+    name,
+    tracks: [track("t1")],
+  };
+}
+
+test("sync: playlistIdsMatch folds VL prefix", () => {
+  expect(playlistIdsMatch("VLPLabc", "PLabc")).toBe(true);
+  expect(playlistIdsMatch("PLabc", "VLPLabc")).toBe(true);
+  expect(playlistIdsMatch("PLabc", "PLabc")).toBe(true);
+  expect(playlistIdsMatch("PLabc", "PLxyz")).toBe(false);
+});
+
+test("sync: findPlaylistById matches VL variants", () => {
+  const playlists = [playlist("VLPLrecap2026", "2026 Recap")];
+  expect(findPlaylistById(playlists, "PLrecap2026")?.name).toBe("2026 Recap");
+  expect(findPlaylistById(playlists, "missing")).toBeUndefined();
+});
+
+test("sync: findPlaylistsByName is case-insensitive exact match", () => {
+  const playlists = [
+    playlist("1", "2026 Recap"),
+    playlist("2", "2026 recap"),
+    playlist("3", "Other"),
+  ];
+  expect(
+    findPlaylistsByName(playlists, "2026 Recap").map(p => p.playlistId),
+  ).toEqual(["1", "2"]);
+  expect(
+    findPlaylistsByName(playlists, "  other ").map(p => p.playlistId),
+  ).toEqual(["3"]);
+  expect(findPlaylistsByName(playlists, "")).toEqual([]);
+});
+
+test("sync: resolveSyncPlaylistArg maps list index to saved id", () => {
+  const playlists = [
+    playlist("id-a", "A"),
+    playlist("id-b", "B"),
+    playlist("1771417436441", "Timestamp"),
+  ];
+  expect(resolveSyncPlaylistArg("1", playlists)).toEqual({
+    playlistId: "id-a",
+    fromIndex: true,
+  });
+  expect(resolveSyncPlaylistArg("2", playlists)).toEqual({
+    playlistId: "id-b",
+    fromIndex: true,
+  });
+  // Out of range short number stays a raw id (not an index)
+  expect(resolveSyncPlaylistArg("9", playlists)).toEqual({
+    playlistId: "9",
+    fromIndex: false,
+  });
+  // Timestamp-style ids are never treated as list indexes
+  expect(resolveSyncPlaylistArg("1771417436441", playlists)).toEqual({
+    playlistId: "1771417436441",
+    fromIndex: false,
+  });
+  expect(
+    resolveSyncPlaylistArg(
+      "https://music.youtube.com/playlist?list=VLPLxyz",
+      playlists,
+    ),
+  ).toEqual({
+    playlistId: "VLPLxyz",
+    fromIndex: false,
+  });
 });
