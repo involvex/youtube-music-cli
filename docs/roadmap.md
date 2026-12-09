@@ -80,18 +80,28 @@ How ideas in `SUGGESTIONS.md` become concrete work, and what to pick up next.
 - **Playlist Sync (push)** — `ymc sync push` with baseline diffs and conflict strategies (folded into 0.3.16 release notes)
 - **Download manager UI** — Same as above; shipped in 0.3.16 on npm/GitHub Releases
 
+## Shipped (0.3.17–0.3.19)
+
+- **Queue export** — `ymc queue export` writes the persisted queue
+- **Playlist stats** — track-browser stats while browsing a playlist
+- **Radio station history** — recent tune-ins in the Ink radio list and `radio-station-history.json` (immersive and web lists still open)
+- **CLI pipe mode (play)** — `ymc play --stdin` reads YouTube targets from stdin
+- **Stats recap** — share clipboard, MusicBrainz genres, radio/live tune-ins, and `ymc recap` HTML
+
+## Shipped (session resume)
+
+- **Resume playback position** — Restored YouTube sessions start at the `player-state.json` offset in the Ink TUI, Win32 immersive mode, and headless `--continue`. Offsets at or below 3s, and the last 10s when duration is known, start from the beginning. Live and radio streams stay URL-only. A per-track position map is still later.
+
 ## Active focus (next)
 
 Prioritized by ship value (revenue, retention, scripting)—not perfection. See `SUGGESTIONS.md` for the full backlog.
 
-1. **Queue & playlist tooling** — CLI queue export/import, playlist stats, queue snapshots (scripting + power users)
-2. **Radio UX** — Station play history, station history in immersive/web
-3. **Resume playback position** — Per-track resume for podcasts/long mixes
-4. **CLI pipe mode** — Stdin URLs/IDs for `play` / `download` in shell pipelines
-5. **Format & recording** — FLAC/OGG download formats; live stream recording via yt-dlp
-6. **Distribution** — AUR / Nix flake (community packaging; binaries already on Releases)
-7. **Integrations** — MCP server mode, tmux status line, Windows SMTC (after MPRIS maturity)
-8. **1.0.0 gate** — Documented install/support matrix + stability pass (not a feature dump)
+1. **Queue import & snapshots** — `ymc queue export` shipped; import, named snapshots, and `ymc download --stdin` are still open
+2. **Radio UX leftovers** — Station history in immersive and web
+3. **Format & recording** — FLAC/OGG download formats; live stream recording via yt-dlp
+4. **Distribution** — AUR / Nix flake (community packaging; binaries already on Releases)
+5. **Integrations** — MCP server mode, tmux status line, Windows SMTC (after MPRIS maturity)
+6. **1.0.0 gate** — Documented install/support matrix + stability pass (not a feature dump)
 
 ## Toward 1.0.0
 

@@ -246,6 +246,109 @@ test("RESTORE_STATE with startPlayback true begins playback", async () => {
   expect(next.currentTrack?.videoId).toBe("resume-1");
 });
 
+test("RESTORE_STATE keeps the saved progress and arms the resume offset", async () => {
+  const { playerReducer } = await import("../source/stores/player.store.tsx");
+  const next = playerReducer(
+    makeState({ progress: 0, duration: 0 }),
+    restoreAction({ progress: 42 }),
+  );
+  expect(next.progress).toBe(42);
+  expect(next.duration).toBe(200);
+  expect(next.resumeOffsetSeconds).toBe(42);
+  expect(next.isPlaying).toBe(false);
+});
+
+test("RESTORE_STATE does not arm an offset in the last 10 seconds", async () => {
+  const { playerReducer } = await import("../source/stores/player.store.tsx");
+  const next = playerReducer(makeState(), restoreAction({ progress: 195 }));
+  expect(next.progress).toBe(195);
+  expect(next.resumeOffsetSeconds).toBe(0);
+});
+
+test("SEEK before playback updates an armed resume offset", async () => {
+  const { playerReducer } = await import("../source/stores/player.store.tsx");
+  const next = playerReducer(
+    makeState({
+      progress: 42,
+      duration: 200,
+      resumeOffsetSeconds: 42,
+      currentTrack: makeTrack("resume-1"),
+    }),
+    { category: "SEEK", position: 80 },
+  );
+  expect(next.progress).toBe(80);
+  expect(next.resumeOffsetSeconds).toBe(80);
+});
+
+test("NEXT clears a restored resume offset", async () => {
+  const { playerReducer } = await import("../source/stores/player.store.tsx");
+  const tracks = ["a", "b"].map(makeTrack);
+  const next = playerReducer(
+    makeState({
+      queue: tracks,
+      queuePosition: 0,
+      currentTrack: tracks[0],
+      progress: 42,
+      resumeOffsetSeconds: 42,
+      isPlaying: true,
+    }),
+    { category: "NEXT" },
+  );
+  expect(next.queuePosition).toBe(1);
+  expect(next.progress).toBe(0);
+  expect(next.resumeOffsetSeconds).toBe(0);
+});
+
+test("RESTORE_STATE clears duration for a restored stream", async () => {
+  const { playerReducer } = await import("../source/stores/player.store.tsx");
+  const next = playerReducer(
+    makeState({ duration: 180 }),
+    restoreAction({
+      progress: 90,
+      playbackMode: "stream",
+      currentTrack: null,
+      queue: [],
+      currentStation: {
+        id: "station-1",
+        name: "Live",
+        streamUrl: "https://example.com/a",
+      },
+    }),
+  );
+  expect(next.progress).toBe(90);
+  expect(next.duration).toBe(0);
+  expect(next.resumeOffsetSeconds).toBe(0);
+  expect(next.playbackMode).toBe("stream");
+});
+
+test("resume offset skips the start bar and the last 10 seconds", async () => {
+  const { getResumeOffsetSeconds, buildLoadfileCommand } =
+    await import("../source/services/player/resume-offset.ts");
+
+  expect(getResumeOffsetSeconds(0)).toBe(0);
+  expect(getResumeOffsetSeconds(3, 200)).toBe(0);
+  expect(getResumeOffsetSeconds(3.5, 200)).toBe(3.5);
+  expect(getResumeOffsetSeconds(42)).toBe(42);
+  expect(getResumeOffsetSeconds(191, 200)).toBe(0);
+  expect(getResumeOffsetSeconds(190, 200)).toBe(190);
+  expect(getResumeOffsetSeconds(Number.NaN, 200)).toBe(0);
+
+  expect(buildLoadfileCommand("https://example.com/a")).toEqual([
+    "loadfile",
+    "https://example.com/a",
+  ]);
+  expect(buildLoadfileCommand("https://example.com/a", 0)).toEqual([
+    "loadfile",
+    "https://example.com/a",
+  ]);
+  expect(buildLoadfileCommand("https://example.com/a", 42.1254)).toEqual([
+    "loadfile",
+    "https://example.com/a",
+    "replace",
+    "start=42.125",
+  ]);
+});
+
 test("RESTORE_STATE with startPlayback true but no media stays paused", async () => {
   const { playerReducer } = await import("../source/stores/player.store.tsx");
   const next = playerReducer(

@@ -40,6 +40,7 @@ import {
   resolvePlaybackOrder,
 } from "../services/player/playback-order.ts";
 import { getPlayerService } from "../services/player/player.service.ts";
+import { getResumeOffsetSeconds } from "../services/player/resume-offset.ts";
 import {
   formatPlaybackErrorMessage,
   isYouTubeBotCheckError,
@@ -76,6 +77,7 @@ const initialState: PlayerState = {
   currentStation: null,
   streamNowPlaying: null,
   mediaSource: null,
+  resumeOffsetSeconds: 0,
 };
 
 let inkSessionHistory: string[] = [];
@@ -100,6 +102,7 @@ export function playerReducer(
         isPlaying: true,
         isLoading: true,
         progress: 0,
+        resumeOffsetSeconds: 0,
         error: null,
         playRequestId: state.playRequestId + 1,
         explicitQueueLength:
@@ -138,6 +141,7 @@ export function playerReducer(
         currentStation: null,
         streamNowPlaying: null,
         mediaSource: null,
+        resumeOffsetSeconds: 0,
       };
 
     case "NEXT": {
@@ -164,6 +168,7 @@ export function playerReducer(
         currentTrack: state.queue[advanced.queueIndex] ?? null,
         isPlaying: true,
         progress: 0,
+        resumeOffsetSeconds: 0,
         playRequestId: state.playRequestId + 1,
       };
     }
@@ -174,6 +179,7 @@ export function playerReducer(
         return {
           ...state,
           progress: 0,
+          resumeOffsetSeconds: 0,
           playRequestId: state.playRequestId + 1,
         };
       }
@@ -195,6 +201,7 @@ export function playerReducer(
         playbackOrder: previous.playbackOrder,
         currentTrack: state.queue[previous.queueIndex] ?? null,
         progress: 0,
+        resumeOffsetSeconds: 0,
         playRequestId: state.playRequestId + 1,
       };
     }
@@ -205,9 +212,19 @@ export function playerReducer(
         Math.min(action.position, state.duration || action.position),
       );
       playerService.seek(position);
+      const resumeOffsetSeconds =
+        state.resumeOffsetSeconds && state.resumeOffsetSeconds > 0
+          ? getResumeOffsetSeconds(
+              position,
+              state.duration > 0
+                ? state.duration
+                : state.currentTrack?.duration,
+            )
+          : state.resumeOffsetSeconds;
       return {
         ...state,
         progress: position,
+        resumeOffsetSeconds,
       };
     }
 
@@ -312,6 +329,7 @@ export function playerReducer(
         isPlaying: true,
         isLoading: true,
         progress: 0,
+        resumeOffsetSeconds: 0,
         error: null,
         playRequestId: state.playRequestId + 1,
       };
@@ -383,6 +401,8 @@ export function playerReducer(
         queuePosition,
         currentTrack,
         playbackOrder,
+        resumeOffsetSeconds:
+          action.index === state.queuePosition ? 0 : state.resumeOffsetSeconds,
         playRequestId:
           action.index === state.queuePosition
             ? state.playRequestId + 1
@@ -406,6 +426,7 @@ export function playerReducer(
           queuePosition: action.position,
           currentTrack: state.queue[action.position] ?? null,
           progress: 0,
+          resumeOffsetSeconds: 0,
           playRequestId: state.playRequestId + 1,
         };
       }
@@ -495,6 +516,7 @@ export function playerReducer(
         isPlaying: true,
         progress: 0,
         duration: 0,
+        resumeOffsetSeconds: 0,
         error: null,
         playRequestId: state.playRequestId + 1,
       };
@@ -511,14 +533,26 @@ export function playerReducer(
         (action.currentStation !== null && action.currentStation !== undefined);
       const shouldStartPlayback = action.startPlayback === true && hasMedia;
 
+      const playbackMode = action.playbackMode ?? "youtube";
+      const restoredDuration =
+        playbackMode === "stream"
+          ? 0
+          : action.currentTrack?.duration && action.currentTrack.duration > 0
+            ? action.currentTrack.duration
+            : state.duration;
+      const resumeOffsetSeconds =
+        playbackMode === "stream"
+          ? 0
+          : getResumeOffsetSeconds(action.progress ?? 0, restoredDuration);
       logger.info("PlayerReducer", "RESTORE_STATE", {
         hasTrack: !!action.currentTrack,
         queueLength: action.queue.length,
-        playbackMode: action.playbackMode ?? "youtube",
+        playbackMode,
         hasStation: !!action.currentStation,
         autoplay: action.autoplay,
         startPlayback: action.startPlayback,
         shouldStartPlayback,
+        progress: action.progress ?? 0,
       });
       return {
         ...state,
@@ -535,8 +569,11 @@ export function playerReducer(
           action.queuePosition,
         ),
         isPlaying: shouldStartPlayback,
+        progress: action.progress ?? 0,
+        duration: restoredDuration,
+        resumeOffsetSeconds,
         abLoop: { a: null, b: null },
-        playbackMode: action.playbackMode ?? "youtube",
+        playbackMode,
         currentStation: action.currentStation ?? null,
         streamNowPlaying: null,
         radioIsActive: action.radioIsActive ?? false,
@@ -1011,6 +1048,8 @@ function PlayerManager() {
 
     lastPlayedRequestId.current = state.playRequestId;
     const myRequestId = state.playRequestId;
+    const startSeconds =
+      state.playbackMode === "stream" ? 0 : (state.resumeOffsetSeconds ?? 0);
 
     // Mark transition before any await so stale pause/IPC from killing the
     // previous mpv cannot clear isPlaying and abort this request.
@@ -1191,6 +1230,7 @@ function PlayerManager() {
             duration: track.duration,
             trackId: track.videoId,
             mpvExtraArgs: config.get("mpvExtraArgs"),
+            ...(startSeconds > 0 ? { startSeconds } : {}),
           });
 
           if (!isCurrentPlayRequest()) {

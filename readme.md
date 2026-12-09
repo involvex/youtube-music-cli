@@ -49,7 +49,7 @@ Your support helps keep this project alive and improving!
 
 ## Roadmap
 
-Visit [`SUGGESTIONS.md`](SUGGESTIONS.md) for the backlog and [`docs/roadmap.md`](docs/roadmap.md) for current focus. Latest stable is **0.3.16** (download manager UI, `ymc sync push`). Next up: queue/playlist CLI tooling, radio station history, resume position, and stdin pipe mode—see the roadmap for the ordered list.
+Visit [`SUGGESTIONS.md`](SUGGESTIONS.md) for the backlog and [`docs/roadmap.md`](docs/roadmap.md) for current focus. Latest stable is **0.3.19** (stats recap, playlist stats, radio station history, `ymc queue export`, `ymc play --stdin`). Current builds also resume a saved YouTube track position on session restore. Next up: queue import and named snapshots, `ymc download --stdin`, and station history in immersive/web.
 
 ## What's new in 0.1.0
 

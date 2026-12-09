@@ -35,6 +35,7 @@ import {
   shouldIgnoreEofWhileAdvancing,
 } from "../services/player/mpv-event-policy.ts";
 import { getPlayerService } from "../services/player/player.service.ts";
+import { getResumeOffsetSeconds } from "../services/player/resume-offset.ts";
 import { formatPlaybackErrorMessage } from "../services/player/ytdl-cookies.ts";
 import { DISCOVERY_RADIO_SEED } from "../services/radio/discovery-queue.service.ts";
 import { getRadioService } from "../services/radio/radio.service.ts";
@@ -387,7 +388,10 @@ export async function startImmersiveApp(
       const timer = setTimeout(() => finish(false), timeoutMs);
     });
 
-  const playTrackAtIndex = async (index: number): Promise<void> => {
+  const playTrackAtIndex = async (
+    index: number,
+    startSeconds = 0,
+  ): Promise<void> => {
     const track = state.queue[index];
     if (!track) {
       return;
@@ -404,10 +408,12 @@ export async function startImmersiveApp(
     const resolved = resolveImmersiveTrackPlayUrl(track);
     let trackUrl = resolved.url;
     const notificationsEnabled = config.get("notifications") ?? false;
+    const resumeAt =
+      Number.isFinite(startSeconds) && startSeconds > 0 ? startSeconds : 0;
 
     isAdvancing = true;
     beginAdvanceGrace();
-    state.currentTime = 0;
+    state.currentTime = resumeAt;
 
     try {
       if (resolved.source === "youtube") {
@@ -417,6 +423,10 @@ export async function startImmersiveApp(
           // Fall back to the watch URL; mpv/ytdl may still succeed.
         }
       }
+      const playbackOptions = {
+        ...getPlaybackOptions(state.volume),
+        ...(resumeAt > 0 ? { startSeconds: resumeAt } : {}),
+      };
       const bgState = config.getBackgroundPlaybackState();
       if (
         bgState.enabled &&
@@ -431,10 +441,10 @@ export async function startImmersiveApp(
           config.clearBackgroundPlaybackState();
         } catch {
           config.clearBackgroundPlaybackState();
-          await playerService.play(trackUrl, getPlaybackOptions(state.volume));
+          await playerService.play(trackUrl, playbackOptions);
         }
       } else {
-        await playerService.play(trackUrl, getPlaybackOptions(state.volume));
+        await playerService.play(trackUrl, playbackOptions);
       }
 
       playerService.resume();
@@ -1335,6 +1345,10 @@ export async function startImmersiveApp(
   }
 
   if (startPlaying && state.currentTrack && !playbackStarted) {
-    await playCurrent();
+    const resumeSeconds = getResumeOffsetSeconds(
+      savedProgress,
+      state.duration > 0 ? state.duration : state.currentTrack.duration,
+    );
+    await playTrackAtIndex(state.queueIndex, resumeSeconds);
   }
 }
