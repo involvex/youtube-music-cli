@@ -27,7 +27,7 @@ This document tracks potential features, enhancements, and improvements for yout
 - **Implemented Offline Mode** - Full offline mode with network status indicator (⚠️ Online/📡 Offline in header), Shift+O offline queue UI, local track detection, offline queue management, periodic network health checks (30s), seamless fallback to local files when network is unavailable, and download shortcuts (D/Shift+D in Favorites, Search, Playlists)
 - Planned **YouTube Video Support** - Play regular YouTube videos (not just music content)
 - Suggested **Smart Shuffle** - Similarity-aware shuffle that groups related songs instead of pure random
-- Planned **Resume Playback Position** - Remember per-track playback position so long tracks resume where you left off
+- Implemented **Resume Playback Position** - Session restore continues the saved YouTube track position (Ink, immersive, headless `--continue`). A per-track map for older tracks is still later.
 
 ### Low Priority
 

@@ -68,6 +68,11 @@ export interface PlayerState {
   streamNowPlaying: StreamNowPlaying | null;
   /** Whether the current track is served from a local download or YouTube. */
   mediaSource: "local" | "youtube" | null;
+  /**
+   * One-shot `loadfile` offset for the restored YouTube track.
+   * Cleared when playback moves to a different start.
+   */
+  resumeOffsetSeconds?: number;
 }
 
 export type PlayerAction =

@@ -17,6 +17,7 @@ import { logger } from "../logger/logger.service.ts";
 import { parseStreamMetadata } from "../radio-stations/stream-metadata.ts";
 import { isNaturalEndFileReason } from "./mpv-event-policy.ts";
 import { drainMpvIpcLines } from "./mpv-ipc-buffer.ts";
+import { buildLoadfileCommand } from "./resume-offset.ts";
 import { appendMpvYtdlCookieArgs } from "./ytdl-cookies.ts";
 
 export type PlayOptions = {
@@ -36,6 +37,8 @@ export type PlayOptions = {
   mpvExtraArgs?: string;
   /** Stable id for non-YouTube streams (internet radio). */
   trackId?: string;
+  /** Start offset in seconds. Omitted or 0 loads from the beginning. */
+  startSeconds?: number;
 };
 
 export type MpvArgsOptions = PlayOptions & {
@@ -348,7 +351,11 @@ class PlayerService {
    */
   private async connectIpc(
     urlToLoad?: string,
-    options: { maxAttempts?: number; retryDelayMs?: number } = {},
+    options: {
+      maxAttempts?: number;
+      retryDelayMs?: number;
+      startSeconds?: number;
+    } = {},
   ): Promise<void> {
     if (!isValidIpcPipePath(this.ipcPath)) {
       throw new Error("IPC path not set");
@@ -467,7 +474,16 @@ class PlayerService {
             } catch {
               logger.info("PlayerService", "Loading URL via IPC loadfile");
             }
-            this.sendIpcCommand(["loadfile", urlToLoad]);
+            const loadfile = buildLoadfileCommand(
+              urlToLoad,
+              options.startSeconds,
+            );
+            if (loadfile.length > 2) {
+              logger.info("PlayerService", "Resuming loadfile at offset", {
+                startSeconds: options.startSeconds,
+              });
+            }
+            this.sendIpcCommand(loadfile);
             this.sendIpcCommand(["set_property", "pause", false]);
           }
 
@@ -875,7 +891,9 @@ class PlayerService {
               return;
             }
 
-            this.connectIpc(playUrl)
+            this.connectIpc(playUrl, {
+              startSeconds: options?.startSeconds,
+            })
               .then(() => {
                 this.ipcConnectAbort = null;
                 this.ipcConnectPending = null;
