@@ -50,6 +50,7 @@ import type {
   Track,
 } from "../types/youtube-music.types.ts";
 import { formatDownloadQueuedMessage } from "../utils/download-queue-message.ts";
+import { nextSeekPosition } from "../utils/seek.ts";
 import {
   addTrackToSavedPlaylist,
   createMixFromResult,
@@ -1034,6 +1035,18 @@ export async function startImmersiveApp(
     },
     onPrevious: () => {
       void handlePrevious();
+    },
+    onSeek: (deltaSeconds: number) => {
+      if (state.playbackMode === "stream") {
+        return;
+      }
+      const nextTime = nextSeekPosition(
+        state.currentTime,
+        deltaSeconds,
+        state.duration,
+      );
+      state.currentTime = nextTime;
+      playerService.seek(nextTime);
     },
     onToggleFavoriteCurrent: async () => {
       if (!state.currentTrack) return;

@@ -5,7 +5,14 @@ import {
   generateCompletion,
 } from "../source/services/completions/completions.service.ts";
 
-const REQUIRED_COMMANDS = ["whoami", "login", "logout", "stats", "radio"];
+const REQUIRED_COMMANDS = [
+  "whoami",
+  "login",
+  "logout",
+  "stats",
+  "radio",
+  "queue",
+];
 
 test("COMMANDS includes auth, stats, and radio", () => {
   for (const command of REQUIRED_COMMANDS) {

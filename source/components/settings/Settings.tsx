@@ -82,6 +82,7 @@ const SETTINGS_ITEMS = [
   "Cache TTL",
   "Cache Max Entries",
   "Smart Playlists Refresh On Launch",
+  "Show Album Art",
 ] as const;
 
 export default function Settings() {
@@ -131,6 +132,9 @@ export default function Settings() {
   );
   const [smartPlaylistsRefreshOnLaunch, setSmartPlaylistsRefreshOnLaunch] =
     useState(config.get("smartPlaylistsRefreshOnLaunch") ?? false);
+  const [showAlbumArt, setShowAlbumArt] = useState(
+    config.get("showAlbumArt") ?? true,
+  );
   const [cookiesFromBrowser, setCookiesFromBrowser] = useState<
     CookiesFromBrowser | undefined
   >(config.get("cookiesFromBrowser"));
@@ -311,6 +315,12 @@ export default function Settings() {
     const next = !smartPlaylistsRefreshOnLaunch;
     setSmartPlaylistsRefreshOnLaunch(next);
     config.set("smartPlaylistsRefreshOnLaunch", next);
+  };
+
+  const toggleShowAlbumArt = () => {
+    const next = !showAlbumArt;
+    setShowAlbumArt(next);
+    config.set("showAlbumArt", next);
   };
 
   const cycleCookiesFromBrowser = () => {
@@ -501,6 +511,8 @@ export default function Settings() {
       cycleCacheEntries();
     } else if (selectedIndex === 33) {
       toggleSmartPlaylistsRefreshOnLaunch();
+    } else if (selectedIndex === 34) {
+      toggleShowAlbumArt();
     }
   };
 
@@ -1182,6 +1194,21 @@ export default function Settings() {
         >
           Smart Playlists Refresh On Launch:{" "}
           {smartPlaylistsRefreshOnLaunch ? "ON" : "OFF"}
+        </Text>
+      </Box>
+
+      {/* Show Album Art */}
+      <Box paddingX={1}>
+        <Text
+          backgroundColor={
+            selectedIndex === 34 ? theme.colors.primary : undefined
+          }
+          color={
+            selectedIndex === 34 ? theme.colors.background : theme.colors.text
+          }
+          bold={selectedIndex === 34}
+        >
+          Show Album Art: {showAlbumArt ? "ON" : "OFF"}
         </Text>
       </Box>
 

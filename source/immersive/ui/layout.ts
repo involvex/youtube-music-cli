@@ -150,8 +150,11 @@ export function buildModeStatusLine(state: {
 export function buildPlayerShortcutLine(maxWidth: number): string {
   const required = [
     "[←→] Track",
+    "[Shift+←→]",
+    "[Y]",
     "[+/-]",
     "[Space]",
+    "[,] Settings",
     "[Shift+S] Shuffle",
     "[R] Repeat",
     "[Shift+A] Autoplay",
@@ -159,7 +162,6 @@ export function buildPlayerShortcutLine(maxWidth: number): string {
     "[L] Library",
     "[I] Radio",
     "[V] Live",
-    "[,] Settings",
     "[/] Search",
     "[Q] Quit",
   ];

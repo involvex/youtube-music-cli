@@ -21,7 +21,7 @@ A powerful Terminal User Interface (TUI) music player for YouTube Music
 
 - 🎨 **Beautiful TUI** - Rich terminal interface built with React and Ink
 - 🔍 **Search** - Find songs, albums, artists, and playlists
-- 📋 **Queue Management** - Build and manage your playback queue
+- 📋 **Queue Management** - Build and manage your playback queue; import/export with `ymc queue` and named snapshots
 - ❤️ **Favorites** - Mark tracks as favorites with `f` and view them with `Shift+F`
 - 🔀 **Shuffle & Repeat** - Multiple playback modes
 - 🎚️ **Volume Control** - Fine-grained volume adjustment
@@ -49,7 +49,7 @@ Your support helps keep this project alive and improving!
 
 ## Roadmap
 
-Visit [`SUGGESTIONS.md`](SUGGESTIONS.md) for the backlog and [`docs/roadmap.md`](docs/roadmap.md) for current focus. Latest stable is **0.3.19** (stats recap, playlist stats, radio station history, `ymc queue export`, `ymc play --stdin`). Current builds also resume a saved YouTube track position on session restore. Next up: queue import and named snapshots, `ymc download --stdin`, and station history in immersive/web.
+Visit [`SUGGESTIONS.md`](SUGGESTIONS.md) for the backlog and [`docs/roadmap.md`](docs/roadmap.md) for current focus. Latest stable is **0.3.19**. Current builds add TUI/immersive seek (`Shift+←/→`), Windows media keys, `ymc queue import` and named snapshots, album art, immersive lyrics (`y`), and session position resume. Next up: `ymc download --stdin` and station history in immersive/web.
 
 ## What's new in 0.1.0
 
@@ -233,6 +233,13 @@ ymc sync search "query"
 
 # List your synced playlists
 ymc sync list
+
+# Export, import, and snapshot the persisted queue
+ymc queue export json queue.json
+ymc queue import queue.json
+ymc queue snapshot save evening
+ymc queue snapshot list
+ymc queue snapshot load evening
 ```
 
 ### Authentication
@@ -299,37 +306,39 @@ Open the printed URL in a browser for synced playback controls, queue, search, v
 
 **Hotkeys in Immersive Mode:**
 
-| Key        | Action                                       |
-| ---------- | -------------------------------------------- |
-| `/` or `S` | Open search overlay                          |
-| `Tab`      | Cycle search type (query view)               |
-| `Ctrl+A`   | Edit artist filter                           |
-| `Ctrl+L`   | Edit album filter                            |
-| `=` / `+`  | Volume up (+5%, player view)                 |
-| `-`        | Volume down (-5%, player view)               |
-| `+`        | Increase search result limit (query view)    |
-| `-`        | Decrease search result limit (query view)    |
-| `Shift+D`  | Download selected search result              |
-| `Space`    | Play / Pause                                 |
-| `F`        | Toggle favorite (current track or search)    |
-| `L`        | Library menu (playlists, favorites)          |
-| `P`        | Open saved playlist picker                   |
-| `E`        | Play all favorites                           |
-| `Shift+S`  | Toggle shuffle                               |
-| `R`        | Cycle repeat (off → all → one)               |
-| `,`        | Open settings overlay (Ctrl+, on WT also)    |
-| `M`        | Create mix from search result (results view) |
-| `D`        | Toggle disco mode                            |
-| `↑` / `↓`  | Navigate lists (overlays)                    |
-| `←` / `→`  | Previous / Next track                        |
-| `Enter`    | Select / play (overlays)                     |
-| `Esc`      | Back / close overlay                         |
-| `Q`        | Quit immersive mode                          |
-| `Ctrl+C`   | Force quit                                   |
+| Key                   | Action                                       |
+| --------------------- | -------------------------------------------- |
+| `/` or `S`            | Open search overlay                          |
+| `Tab`                 | Cycle search type (query view)               |
+| `Ctrl+A`              | Edit artist filter                           |
+| `Ctrl+L`              | Edit album filter                            |
+| `=` / `+`             | Volume up (+5%, player view)                 |
+| `-`                   | Volume down (-5%, player view)               |
+| `+`                   | Increase search result limit (query view)    |
+| `-`                   | Decrease search result limit (query view)    |
+| `Shift+D`             | Download selected search result              |
+| `Space`               | Play / Pause                                 |
+| `F`                   | Toggle favorite (current track or search)    |
+| `L`                   | Library menu (playlists, favorites)          |
+| `P`                   | Open saved playlist picker                   |
+| `E`                   | Play all favorites                           |
+| `Shift+S`             | Toggle shuffle                               |
+| `R`                   | Cycle repeat (off → all → one)               |
+| `,`                   | Open settings overlay (Ctrl+, on WT also)    |
+| `M`                   | Create mix from search result (results view) |
+| `D`                   | Toggle disco mode                            |
+| `↑` / `↓`             | Navigate lists (overlays)                    |
+| `←` / `→`             | Previous / Next track                        |
+| `Shift+←` / `Shift+→` | Seek backward / forward 10s                  |
+| `Y`                   | Lyrics overlay                               |
+| `Enter`               | Select / play (overlays)                     |
+| `Esc`                 | Back / close overlay                         |
+| `Q`                   | Quit immersive mode                          |
+| `Ctrl+C`              | Force quit                                   |
 
 The footer shows shuffle/repeat/disco status on one line and prioritized shortcuts on the next. Random favorite is available from the library menu (`L`). Right-click the system tray icon for **Settings** or **Exit** (uses `assets/icon.ico`).
 
-Global media keys (Alt+Media keys) also work when the terminal is unfocused on Windows with Bun runtime.
+Windows media keys (play/pause, next, previous) work in Ink and immersive mode when Bun can register global hotkeys. MPRIS covers the same actions on Linux, including seek.
 
 **Troubleshooting immersive playback**
 

@@ -116,6 +116,11 @@ export default function Help() {
             <Text color={theme.colors.text}>Shift+S</Text> - Toggle Shuffle
             <Text> | </Text>
             <Text color={theme.colors.text}>r</Text> - Toggle Repeat
+            <Text> | </Text>
+            <Text color={theme.colors.text}>Shift+←/→</Text> - Seek ±10s
+            <Text> | </Text>
+            <Text color={theme.colors.text}>Media keys</Text> -
+            Play/Pause/Next/Previous (Windows)
           </Text>
         </Box>
 

@@ -3,6 +3,10 @@ const ARROW_CODES: Record<string, string> = {
   "\x1B[B": "down",
   "\x1B[C": "right",
   "\x1B[D": "left",
+  "\x1B[1;2A": "Shift+up",
+  "\x1B[1;2B": "Shift+down",
+  "\x1B[1;2C": "Shift+right",
+  "\x1B[1;2D": "Shift+left",
 };
 
 const CTRL_LETTER_CODES: Record<string, string> = {

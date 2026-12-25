@@ -39,6 +39,8 @@ type PlaybackCallbacks = {
   onPlayPause?: () => void;
   onNext?: () => void;
   onPrevious?: () => void;
+  onSeek?: (offsetMicroseconds: number) => void;
+  onSeekTo?: (positionMicroseconds: number) => void;
 };
 
 export class MprisService {
@@ -85,12 +87,29 @@ export class MprisService {
       if (callbacks.onNext) this.player.on("next", callbacks.onNext);
       if (callbacks.onPrevious)
         this.player.on("previous", callbacks.onPrevious);
+      if (callbacks.onSeek) {
+        this.player.on("seek", (...args: unknown[]) => {
+          const offset = Number(args[0] ?? 0);
+          if (Number.isFinite(offset)) {
+            callbacks.onSeek?.(offset);
+          }
+        });
+      }
+      if (callbacks.onSeekTo) {
+        this.player.on("position", (...args: unknown[]) => {
+          const payload = args[0] as { position?: unknown } | undefined;
+          const position = Number(payload?.position ?? 0);
+          if (Number.isFinite(position)) {
+            callbacks.onSeekTo?.(position);
+          }
+        });
+      }
 
       this.player.canPlay = true;
       this.player.canPause = true;
       this.player.canGoNext = true;
       this.player.canGoPrevious = true;
-      this.player.canSeek = false;
+      this.player.canSeek = true;
 
       if (this.pendingTrack) {
         this.updateTrack(this.pendingTrack, this.pendingPlaying ?? false);

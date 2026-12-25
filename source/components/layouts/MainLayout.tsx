@@ -1,6 +1,6 @@
 import { Box } from "ink";
 // Main layout shell
-import React, { useCallback, useEffect, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useRef } from "react";
 
 import {
   registerGoHomeCallback,
@@ -15,9 +15,14 @@ import { useTheme } from "../../hooks/useTheme.ts";
 import { getConfigService } from "../../services/config/config.service.ts";
 import { getDownloadQueueService } from "../../services/download/download-queue.service.ts";
 import { refreshOfflineState } from "../../services/offline/offline-mode.service.ts";
+import {
+  startWindowsMediaKeys,
+  stopWindowsMediaKeys,
+} from "../../services/player/media-keys.service.ts";
 import { getPlayerService } from "../../services/player/player.service.ts";
 import { VIEW } from "../../utils/constants.ts";
 import { resolveKeybinding } from "../../utils/keybinding-resolver.ts";
+import { nextSeekPosition, SEEK_STEP_SECONDS } from "../../utils/seek.ts";
 import AIChatView from "../ai/AIChatView.tsx";
 import LoginView from "../auth/LoginView.tsx";
 import Help from "../common/Help.tsx";
@@ -55,9 +60,55 @@ import TrendingLayout from "./TrendingLayout.tsx";
 function MainLayout() {
   const { theme } = useTheme();
   const { state: navState, dispatch } = useNavigation();
-  const { resume } = usePlayer();
+  const {
+    resume,
+    seek,
+    state: playerState,
+    next,
+    previous,
+    pause,
+  } = usePlayer();
   const { columns } = useTerminalSize();
   useTerminalTitle();
+  const mediaKeyStateRef = useRef({
+    isPlaying: playerState.isPlaying,
+    pause,
+    resume,
+    next,
+    previous,
+  });
+
+  useEffect(() => {
+    mediaKeyStateRef.current = {
+      isPlaying: playerState.isPlaying,
+      pause,
+      resume,
+      next,
+      previous,
+    };
+  }, [playerState.isPlaying, pause, resume, next, previous]);
+
+  useEffect(() => {
+    startWindowsMediaKeys({
+      onTogglePlay: () => {
+        const current = mediaKeyStateRef.current;
+        if (current.isPlaying) {
+          current.pause();
+        } else {
+          current.resume();
+        }
+      },
+      onNext: () => {
+        mediaKeyStateRef.current.next();
+      },
+      onPrevious: () => {
+        mediaKeyStateRef.current.previous();
+      },
+    });
+    return () => {
+      void stopWindowsMediaKeys();
+    };
+  }, []);
 
   // Resume any persisted download-queue jobs from a previous session.
   useEffect(() => {
@@ -279,6 +330,30 @@ function MainLayout() {
   useKeyBinding(resolveKeybinding("ACCOUNT_LIBRARY"), goToAccountLibrary);
   useKeyBinding(resolveKeybinding("DETACH"), handleDetach);
   useKeyBinding(resolveKeybinding("REFRESH_NETWORK"), handleNetworkRefresh);
+  useKeyBinding(resolveKeybinding("SEEK_FORWARD"), () => {
+    if (!playerState.currentTrack || playerState.playbackMode === "stream") {
+      return;
+    }
+    seek(
+      nextSeekPosition(
+        playerState.progress,
+        SEEK_STEP_SECONDS,
+        playerState.duration,
+      ),
+    );
+  });
+  useKeyBinding(resolveKeybinding("SEEK_BACKWARD"), () => {
+    if (!playerState.currentTrack || playerState.playbackMode === "stream") {
+      return;
+    }
+    seek(
+      nextSeekPosition(
+        playerState.progress,
+        -SEEK_STEP_SECONDS,
+        playerState.duration,
+      ),
+    );
+  });
   // Playlists view uses Shift+R-adjacent keys for rename UX; avoid a global
   // reattach that can hang stdin while that screen is focused.
   useKeyBinding(

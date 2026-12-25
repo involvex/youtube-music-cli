@@ -1,6 +1,11 @@
 import process from "node:process";
 
 import {
+  getCachedAlbumArt,
+  loadAlbumArt,
+} from "../services/album-art/album-art.service.ts";
+import { getConfigService } from "../services/config/config.service.ts";
+import {
   findMaterializedPlaylist,
   listDefinitions,
   refreshAll,
@@ -13,6 +18,11 @@ import type {
   SearchResult,
   Track,
 } from "../types/youtube-music.types.ts";
+import {
+  bitmapToHalfBlocks,
+  shouldRenderAlbumArt,
+} from "../utils/album-art.ts";
+import { SEEK_STEP_SECONDS } from "../utils/seek.ts";
 import { formatSearchResultLine } from "./actions/playback-actions.ts";
 import { DiscoParticleSystem } from "./effects/particle-system.ts";
 import { StdinKeyBuffer } from "./input/stdin-buffer.ts";
@@ -90,6 +100,14 @@ import {
   renderLiveStreamsOverlay,
 } from "./ui/live-streams-overlay.ts";
 import {
+  closeLyricsOverlay,
+  createLyricsOverlayState,
+  currentLyricLines,
+  loadLyricsForTrack,
+  type LyricsOverlayState,
+  toggleLyricsOverlay,
+} from "./ui/lyrics-overlay.ts";
+import {
   closeMoodRadioOverlay,
   createMoodRadioOverlayState,
   getSelectedMood,
@@ -162,6 +180,7 @@ export interface ImmersiveOptions {
   onVolumeDown?: () => void;
   onNext?: () => void;
   onPrevious?: () => void;
+  onSeek?: (deltaSeconds: number) => void;
   onToggleFavoriteCurrent?: () => void | Promise<void>;
   onSearch?: (options: {
     query: string;
@@ -236,6 +255,7 @@ export class ImmersiveEngine {
     createLiveStreamsOverlayState();
   private moodRadioOverlay: MoodRadioOverlayState =
     createMoodRadioOverlayState();
+  private lyricsOverlay: LyricsOverlayState = createLyricsOverlayState();
 
   private options: ImmersiveOptions;
   private effectiveWidth: number;
@@ -338,6 +358,25 @@ export class ImmersiveEngine {
 
       const playerState = this.options.getState?.();
       const { width: tw, height: th } = getTerminalInfo();
+      const currentTrack = playerState?.currentTrack;
+      if (currentTrack?.videoId) {
+        const showArt = getConfigService().get("showAlbumArt") ?? true;
+        if (
+          shouldRenderAlbumArt({
+            enabled: showArt,
+            videoId: currentTrack.videoId,
+          })
+        ) {
+          void loadAlbumArt(currentTrack.videoId);
+        }
+        if (this.lyricsOverlay.active) {
+          void loadLyricsForTrack(
+            this.lyricsOverlay,
+            currentTrack,
+            playerState?.duration,
+          );
+        }
+      }
 
       if (tw !== this.effectiveWidth || th !== this.effectiveHeight) {
         this.effectiveWidth = tw;
@@ -399,6 +438,9 @@ export class ImmersiveEngine {
         accentColor,
         this.options.isFavorite,
       );
+      if (this.lyricsOverlay.active) {
+        renderLyricsOverlay(fb, layout, this.lyricsOverlay, playerState);
+      }
       renderQueuePanel(fb, layout, playerState, accentColor);
       renderRecentFavoritesPanel(
         fb,
@@ -572,6 +614,13 @@ export class ImmersiveEngine {
       return;
     }
 
+    if (this.lyricsOverlay.active) {
+      if (keyName === "y" || keyName === "escape") {
+        closeLyricsOverlay(this.lyricsOverlay);
+      }
+      return;
+    }
+
     if (keyName === "Ctrl+C") {
       this.stop();
       process.exit(0);
@@ -632,6 +681,15 @@ export class ImmersiveEngine {
         break;
       case "left":
         this.options.onPrevious?.();
+        break;
+      case "Shift+right":
+        this.options.onSeek?.(SEEK_STEP_SECONDS);
+        break;
+      case "Shift+left":
+        this.options.onSeek?.(-SEEK_STEP_SECONDS);
+        break;
+      case "y":
+        toggleLyricsOverlay(this.lyricsOverlay);
         break;
       case "/":
       case "s":
@@ -1688,22 +1746,65 @@ function renderNowPlaying(
   const favorited =
     state.currentTrack && isFavorite?.(state.currentTrack.videoId);
   const heart = favorited ? "♥ " : "";
-  const title = truncateText(`${heart}${state.currentTrack.title}`, maxTextW);
-  const artist = truncateText(trackArtists(state.currentTrack), maxTextW);
   const innerH = layout.nowPlayingH - 2;
   const showVolume = innerH >= 7;
   const showTime = innerH >= 6;
   const showProgress = innerH >= 5;
 
-  fb.setText(innerX, y, "NOW PLAYING", accent, null, { dim: true });
+  const showArt =
+    (getConfigService().get("showAlbumArt") ?? true) &&
+    shouldRenderAlbumArt({
+      enabled: true,
+      videoId: state.currentTrack.videoId,
+    });
+  const art = showArt ? getCachedAlbumArt(state.currentTrack.videoId) : null;
+  const artBlocks = art ? bitmapToHalfBlocks(art) : [];
+  const artWidth = artBlocks[0]?.length ?? 0;
+  const textX = artWidth > 0 ? innerX + artWidth + 1 : innerX;
+  const textMaxW =
+    artWidth > 0 ? Math.max(8, maxTextW - artWidth - 1) : maxTextW;
+  if (artBlocks.length > 0) {
+    for (let row = 0; row < artBlocks.length; row++) {
+      const cells = artBlocks[row] ?? [];
+      for (let col = 0; col < cells.length; col++) {
+        const cell = cells[col];
+        if (!cell) continue;
+        fb.setCell(innerX + col, y + row, {
+          char: cell.char,
+          fg: cell.fg,
+          bg: cell.bg,
+        });
+      }
+    }
+  }
+
+  fb.setText(textX, y, "NOW PLAYING", accent, null, { dim: true });
   y += 1;
-  fb.setText(innerX, y, title, null, null, { bold: true });
+  fb.setText(
+    textX,
+    y,
+    truncateText(`${heart}${state.currentTrack.title}`, textMaxW),
+    null,
+    null,
+    {
+      bold: true,
+    },
+  );
   y += 1;
-  fb.setText(innerX, y, artist, null, null, { dim: true });
+  fb.setText(
+    textX,
+    y,
+    truncateText(trackArtists(state.currentTrack), textMaxW),
+    null,
+    null,
+    {
+      dim: true,
+    },
+  );
   y += 1;
 
   const statusText = state.isPlaying ? "▶  PLAYING" : "⏸  PAUSED";
-  fb.setText(innerX, y, truncateText(statusText, maxTextW), accent, null, {
+  fb.setText(textX, y, truncateText(statusText, textMaxW), accent, null, {
     bold: true,
   });
   const modeTags: string[] = [];
@@ -1717,8 +1818,8 @@ function renderNowPlaying(
     modeTags.push("∞• AP");
   }
   if (modeTags.length > 0) {
-    const tagStart = innerX + statusText.length + 2;
-    const tagBudget = Math.max(0, maxTextW - statusText.length - 2);
+    const tagStart = textX + statusText.length + 2;
+    const tagBudget = Math.max(0, textMaxW - statusText.length - 2);
     const tagsText = truncateText(modeTags.join("  "), tagBudget);
     if (tagsText.length > 0 && tagBudget > 0) {
       // Bright accent on dark chip — Spotify-style “active” contrast.
@@ -1756,6 +1857,51 @@ function renderNowPlaying(
     fb.setText(innerX, y, truncateText(volumeLine, maxTextW), null, null, {
       dim: true,
     });
+  }
+}
+
+function renderLyricsOverlay(
+  fb: FrameBuffer,
+  layout: ImmersiveLayout,
+  overlay: LyricsOverlayState,
+  state: ImmersivePlayerState | undefined,
+): void {
+  const x = layout.vizX;
+  const y = layout.vizY;
+  const w = layout.vizW;
+  const h = Math.max(5, layout.vizH);
+  fb.drawRect(x, y, w, h, [180, 180, 180], [0, 0, 0], "single");
+  fb.setText(x + 2, y, " LYRICS ", null, null, { bold: true });
+
+  if (overlay.loading) {
+    fb.setText(x + 2, y + 2, "Loading lyrics...", null, null, { dim: true });
+    return;
+  }
+  if (overlay.error) {
+    fb.setText(x + 2, y + 2, overlay.error, null, null, { dim: true });
+    return;
+  }
+
+  const view = currentLyricLines(overlay.lyrics, state?.currentTime ?? 0);
+  if (view.lines.length === 0) {
+    fb.setText(x + 2, y + 2, "No lyrics found", null, null, { dim: true });
+    return;
+  }
+
+  const maxLines = Math.max(1, h - 2);
+  for (let i = 0; i < Math.min(view.lines.length, maxLines); i++) {
+    const line = view.lines[i] ?? "";
+    fb.setText(
+      x + 2,
+      y + 1 + i,
+      line.slice(0, Math.max(0, w - 4)),
+      null,
+      null,
+      {
+        bold: i === view.currentIndex,
+        dim: i !== view.currentIndex,
+      },
+    );
   }
 }
 

@@ -22,6 +22,7 @@ export const COMMANDS = [
   "stats",
   "recap",
   "smart-playlist",
+  "queue",
   "login",
   "logout",
   "whoami",
@@ -29,6 +30,8 @@ export const COMMANDS = [
 
 const SYNC_SUBCOMMANDS = ["list", "search", "push"];
 const SMART_PLAYLIST_SUBCOMMANDS = ["list", "refresh"];
+const QUEUE_SUBCOMMANDS = ["export", "import", "snapshot"];
+const QUEUE_SNAPSHOT_ACTIONS = ["save", "list", "load"];
 
 const PLUGINS_SUBCOMMANDS = [
   "list",
@@ -99,6 +102,8 @@ function generateBashCompletion(): string {
   const importSubs = IMPORT_SUBCOMMANDS.join(" ");
   const syncSubs = SYNC_SUBCOMMANDS.join(" ");
   const smartPlaylistSubs = SMART_PLAYLIST_SUBCOMMANDS.join(" ");
+  const queueSubs = QUEUE_SUBCOMMANDS.join(" ");
+  const queueSnapshotActions = QUEUE_SNAPSHOT_ACTIONS.join(" ");
   const completionsSubs = COMPLETIONS_SUBCOMMANDS.join(" ");
   const logsSubs = LOGS_SUBCOMMANDS.join(" ");
   const configSubs = CONFIG_SUBCOMMANDS.join(" ");
@@ -129,6 +134,12 @@ _ymc_completions() {
             return ;;
         smart-playlist)
             COMPREPLY=($(compgen -W "${smartPlaylistSubs}" -- "$cur"))
+            return ;;
+        queue)
+            COMPREPLY=($(compgen -W "${queueSubs}" -- "$cur"))
+            return ;;
+        snapshot)
+            COMPREPLY=($(compgen -W "${queueSnapshotActions}" -- "$cur"))
             return ;;
         completions)
             COMPREPLY=($(compgen -W "${completionsSubs}" -- "$cur"))
@@ -250,6 +261,15 @@ ${commandEntries}
             )
             _describe 'smart playlist commands' smart_playlist_cmds
             return ;;
+        queue)
+            local -a queue_cmds
+            queue_cmds=(
+                'export:Export the persisted queue'
+                'import:Import a queue from JSON or M3U8'
+                'snapshot:Save, list, or load named queue snapshots'
+            )
+            _describe 'queue commands' queue_cmds
+            return ;;
         completions)
             local -a shells
             shells=('bash:Bash completion' 'zsh:Zsh completion' 'powershell:PowerShell completion' 'fish:Fish completion')
@@ -311,6 +331,10 @@ function generatePowerShellCompletion(): string {
   const smartPlaylistSubs = SMART_PLAYLIST_SUBCOMMANDS.map(c => `'${c}'`).join(
     ", ",
   );
+  const queueSubs = QUEUE_SUBCOMMANDS.map(c => `'${c}'`).join(", ");
+  const queueSnapshotActions = QUEUE_SNAPSHOT_ACTIONS.map(c => `'${c}'`).join(
+    ", ",
+  );
   const completionsSubs = COMPLETIONS_SUBCOMMANDS.map(c => `'${c}'`).join(", ");
   const logsSubs = LOGS_SUBCOMMANDS.map(c => `'${c}'`).join(", ");
   const configSubs = CONFIG_SUBCOMMANDS.map(c => `'${c}'`).join(", ");
@@ -328,6 +352,8 @@ $ymcCompleterBlock = {
     $importSubCommands = @(${importSubs})
     $syncSubCommands = @(${syncSubs})
     $smartPlaylistSubCommands = @(${smartPlaylistSubs})
+    $queueSubCommands = @(${queueSubs})
+    $queueSnapshotActions = @(${queueSnapshotActions})
     $completionsSubCommands = @(${completionsSubs})
     $logsSubCommands = @(${logsSubs})
     $configSubCommands = @(${configSubs})
@@ -358,6 +384,16 @@ $ymcCompleterBlock = {
         }
         'smart-playlist' {
             $smartPlaylistSubCommands | Where-Object { $_ -like "$wordToComplete*" } |
+                ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
+            return
+        }
+        'queue' {
+            $queueSubCommands | Where-Object { $_ -like "$wordToComplete*" } |
+                ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
+            return
+        }
+        'snapshot' {
+            $queueSnapshotActions | Where-Object { $_ -like "$wordToComplete*" } |
                 ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
             return
         }
@@ -451,6 +487,16 @@ function generateFishCompletion(): string {
       `complete -c ymc -n '__fish_seen_subcommand_from smart-playlist' -f -a '${sub}'`,
   ).join("\n");
 
+  const queueCompletions = QUEUE_SUBCOMMANDS.map(
+    sub =>
+      `complete -c ymc -n '__fish_seen_subcommand_from queue' -f -a '${sub}'`,
+  ).join("\n");
+
+  const queueSnapshotCompletions = QUEUE_SNAPSHOT_ACTIONS.map(
+    sub =>
+      `complete -c ymc -n '__fish_seen_subcommand_from snapshot' -f -a '${sub}'`,
+  ).join("\n");
+
   const completionsCompletions = COMPLETIONS_SUBCOMMANDS.map(
     sub =>
       `complete -c ymc -n '__fish_seen_subcommand_from completions' -f -a '${sub}'`,
@@ -487,6 +533,10 @@ ${syncCompletions}
 
 # Smart playlist subcommands
 ${smartPlaylistCompletions}
+
+# Queue subcommands
+${queueCompletions}
+${queueSnapshotCompletions}
 
 # Completions subcommands
 ${completionsCompletions}
@@ -554,6 +604,7 @@ function getCommandDescription(cmd: string): string {
     stats: "Print listening statistics",
     recap: "Write and open an HTML listening recap",
     "smart-playlist": "List or refresh history-based smart playlists",
+    queue: "Export, import, or snapshot the persisted queue",
     login: "Sign in to YouTube Music",
     logout: "Sign out and remove credentials",
     whoami: "Show current account status",
