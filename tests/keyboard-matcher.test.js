@@ -70,6 +70,16 @@ test("shift+arrow combos match", () => {
     matchKeyBinding("shift+right", "", { shift: true, rightArrow: true }),
   ).toBe(true);
   expect(matchKeyBinding("shift+right", "", { rightArrow: true })).toBe(false);
+  expect(matchKeyBinding("right", "", { shift: true, rightArrow: true })).toBe(
+    false,
+  );
+  expect(matchKeyBinding("right", "", { rightArrow: true })).toBe(true);
+  expect(
+    matchKeyBinding("shift+left", "", { shift: true, leftArrow: true }),
+  ).toBe(true);
+  expect(matchKeyBinding("left", "", { shift: true, leftArrow: true })).toBe(
+    false,
+  );
 });
 
 test("registry reset helper exists for test isolation", () => {

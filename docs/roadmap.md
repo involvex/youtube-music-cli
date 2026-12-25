@@ -92,20 +92,28 @@ How ideas in `SUGGESTIONS.md` become concrete work, and what to pick up next.
 
 - **Resume playback position** — Restored YouTube sessions start at the `player-state.json` offset in the Ink TUI, Win32 immersive mode, and headless `--continue`. Offsets at or below 3s, and the last 10s when duration is known, start from the beginning. Live and radio streams stay URL-only. A per-track position map is still later.
 
+## Shipped (0.4.0 daily driver)
+
+- **Interactive seek** — `Shift+Left` / `Shift+Right` seek ±10s in Ink (including mini player), immersive, and MPRIS
+- **Windows media keys** — Play/pause, next, and previous via existing Win32 FFI in Ink and immersive
+- **Queue import & snapshots** — `ymc queue import` and `ymc queue snapshot save|list|load`
+- **Album art** — Now-playing thumbnail blocks in Ink and immersive, with text fallback and a Show Album Art setting
+- **Immersive lyrics** — `y` overlay using LyricsService with line-level sync
+
 ## Active focus (next)
 
 Prioritized by ship value (revenue, retention, scripting)—not perfection. See `SUGGESTIONS.md` for the full backlog.
 
-1. **Queue import & snapshots** — `ymc queue export` shipped; import, named snapshots, and `ymc download --stdin` are still open
+1. **CLI leftovers** — `ymc download --stdin`
 2. **Radio UX leftovers** — Station history in immersive and web
 3. **Format & recording** — FLAC/OGG download formats; live stream recording via yt-dlp
 4. **Distribution** — AUR / Nix flake (community packaging; binaries already on Releases)
-5. **Integrations** — MCP server mode, tmux status line, Windows SMTC (after MPRIS maturity)
+5. **Integrations** — MCP server mode, tmux status line, Windows SMTC artwork overlay (media keys already ship)
 6. **1.0.0 gate** — Documented install/support matrix + stability pass (not a feature dump)
 
 ## Toward 1.0.0
 
-Reserve a major `1.0.0` for a documented support/install matrix and a stability signal—not for the next feature drop. Until then, ship `0.3.x` patches and `0.4.x` feature minors.
+Reserve a major `1.0.0` for a documented support/install matrix and a stability signal—not for the next feature drop. Until then, ship `0.4.x` feature minors after the 0.4.0 daily-driver cut.
 
 ## How to contribute
 

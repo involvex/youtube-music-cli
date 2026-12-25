@@ -97,10 +97,10 @@ export function matchKeyBinding(
   if (lowerBinding === "backspace" && (key.backspace || key.delete))
     return true;
   if (lowerBinding === "delete" && (key.delete || key.backspace)) return true;
-  if (lowerBinding === "up" && key.upArrow) return true;
-  if (lowerBinding === "down" && key.downArrow) return true;
-  if (lowerBinding === "left" && key.leftArrow) return true;
-  if (lowerBinding === "right" && key.rightArrow) return true;
+  if (lowerBinding === "up" && key.upArrow && !key.shift) return true;
+  if (lowerBinding === "down" && key.downArrow && !key.shift) return true;
+  if (lowerBinding === "left" && key.leftArrow && !key.shift) return true;
+  if (lowerBinding === "right" && key.rightArrow && !key.shift) return true;
   if (lowerBinding === "pageup" && key.pageUp) return true;
   if (lowerBinding === "pagedown" && key.pageDown) return true;
   if (lowerBinding === "home" && key.home) return true;
@@ -147,11 +147,13 @@ export function matchKeyBinding(
     return false;
   }
 
-  // Arrow keys, optionally with modifiers (e.g. shift+right for seek)
-  if (mainKey === "up" && key.upArrow) return true;
-  if (mainKey === "down" && key.downArrow) return true;
-  if (mainKey === "left" && key.leftArrow) return true;
-  if (mainKey === "right" && key.rightArrow) return true;
+  // Arrow keys, optionally with modifiers (e.g. shift+right for seek).
+  // Unmodified arrow bindings must ignore Shift so next/previous do not
+  // fire together with seek.
+  if (mainKey === "up" && key.upArrow) return hasShift || !key.shift;
+  if (mainKey === "down" && key.downArrow) return hasShift || !key.shift;
+  if (mainKey === "left" && key.leftArrow) return hasShift || !key.shift;
+  if (mainKey === "right" && key.rightArrow) return hasShift || !key.shift;
 
   // Ctrl+letter control codes (SOH–SUB)
   if (hasCtrl && isLetter && input.length === 1) {

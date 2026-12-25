@@ -140,6 +140,10 @@ const cli = meow(
 
 	📋 Queue Commands
 	  $ youtube-music-cli queue export [format] [path]   Export persisted queue (json|m3u8|both)
+	  $ youtube-music-cli queue import <json|m3u8>       Import a queue into player-state.json
+	  $ youtube-music-cli queue snapshot save <name>     Save the current queue as a named snapshot
+	  $ youtube-music-cli queue snapshot list            List named queue snapshots
+	  $ youtube-music-cli queue snapshot load <name>     Load a named queue snapshot
 
 	🎯 Smart Playlist Commands
 	  $ youtube-music-cli smart-playlist list              List smart playlist definitions
@@ -397,18 +401,142 @@ if (command === "stats" || command === "recap") {
   process.exit(0);
 }
 
-// Handle queue export command
+// Handle queue export / import / snapshot commands
 if (command === "queue") {
   const subcommand = args[0];
-  if (subcommand !== "export") {
+  if (
+    subcommand !== "export" &&
+    subcommand !== "import" &&
+    subcommand !== "snapshot"
+  ) {
     console.log(`youtube-music-cli queue
 
 Usage:
   ymc queue export [json|m3u8|both] [output-path]
+  ymc queue import <json|m3u8>
+  ymc queue snapshot save <name>
+  ymc queue snapshot list
+  ymc queue snapshot load <name>
 
-Reads ~/.youtube-music-cli/player-state.json and exports the upcoming queue.
+Reads ~/.youtube-music-cli/player-state.json. Import and snapshot load replace
+the persisted queue so the next TUI or --continue launch picks it up.
 `);
     process.exit(subcommand ? 1 : 0);
+  }
+
+  if (subcommand === "import" || subcommand === "snapshot") {
+    await (async () => {
+      const { loadPlayerState } =
+        await import("./services/player-state/player-state.service.ts");
+      const { collectQueueTracksFromState } =
+        await import("./utils/queue-from-state.ts");
+      const { parseQueueFile } = await import("./utils/queue-import.ts");
+      const {
+        listQueueSnapshots,
+        loadQueueSnapshot,
+        replacePersistedQueue,
+        saveQueueSnapshot,
+      } = await import("./services/queue/queue-snapshot.service.ts");
+      const { readFile } = await import("node:fs/promises");
+      const { getConfigService } =
+        await import("./services/config/config.service.ts");
+
+      const flushAndExit = async (code: number): Promise<never> => {
+        await getConfigService().flush();
+        process.exit(code);
+      };
+
+      if (subcommand === "import") {
+        const filePath = args[1];
+        if (!filePath) {
+          console.error("Usage: ymc queue import <json|m3u8>");
+          await flushAndExit(1);
+          return;
+        }
+        let raw = "";
+        try {
+          raw = await readFile(filePath, "utf8");
+        } catch {
+          console.error(`Could not read ${filePath}`);
+          await flushAndExit(1);
+          return;
+        }
+        const tracks = parseQueueFile(filePath, raw);
+        if (tracks.length === 0) {
+          console.error("No tracks found in import file.");
+          await flushAndExit(1);
+          return;
+        }
+        await replacePersistedQueue(tracks);
+        console.log(`Imported ${tracks.length} tracks into the queue.`);
+        await flushAndExit(0);
+        return;
+      }
+
+      const snapshotAction = args[1];
+      if (snapshotAction === "list") {
+        const snapshots = await listQueueSnapshots();
+        if (snapshots.length === 0) {
+          console.log("No queue snapshots saved.");
+          await flushAndExit(0);
+          return;
+        }
+        for (const snapshot of snapshots) {
+          console.log(
+            `${snapshot.name} (${snapshot.tracks.length} tracks, ${snapshot.savedAt})`,
+          );
+        }
+        await flushAndExit(0);
+        return;
+      }
+
+      if (snapshotAction === "save") {
+        const name = args.slice(2).join(" ").trim();
+        if (!name) {
+          console.error("Usage: ymc queue snapshot save <name>");
+          await flushAndExit(1);
+          return;
+        }
+        const state = await loadPlayerState();
+        const tracks = state ? collectQueueTracksFromState(state) : [];
+        try {
+          const snapshot = await saveQueueSnapshot(name, tracks);
+          console.log(
+            `Saved snapshot "${snapshot.name}" (${snapshot.tracks.length} tracks).`,
+          );
+          await flushAndExit(0);
+          return;
+        } catch (error) {
+          console.error(error instanceof Error ? error.message : String(error));
+          await flushAndExit(1);
+          return;
+        }
+      }
+
+      if (snapshotAction === "load") {
+        const name = args.slice(2).join(" ").trim();
+        if (!name) {
+          console.error("Usage: ymc queue snapshot load <name>");
+          await flushAndExit(1);
+          return;
+        }
+        const snapshot = await loadQueueSnapshot(name);
+        if (!snapshot) {
+          console.error(`Snapshot "${name}" was not found.`);
+          await flushAndExit(1);
+          return;
+        }
+        await replacePersistedQueue(snapshot.tracks);
+        console.log(
+          `Loaded snapshot "${snapshot.name}" (${snapshot.tracks.length} tracks).`,
+        );
+        await flushAndExit(0);
+        return;
+      }
+
+      console.error("Usage: ymc queue snapshot save|list|load [name]");
+      await flushAndExit(1);
+    })();
   }
 
   const { loadPlayerState } =

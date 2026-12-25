@@ -13,8 +13,17 @@ import { CONFIG_DIR } from "../../utils/constants.ts";
 import { formatError, formatErrorData } from "../../utils/error.ts";
 import { logger } from "../logger/logger.service.ts";
 
-const STATE_FILE = join(CONFIG_DIR, "player-state.json");
+const DEFAULT_STATE_FILE = join(CONFIG_DIR, "player-state.json");
 const SCHEMA_VERSION = 1;
+let stateFilePath = DEFAULT_STATE_FILE;
+
+export function setPlayerStateFilePathForTests(path: string | null): void {
+  stateFilePath = path ?? DEFAULT_STATE_FILE;
+}
+
+function stateFile(): string {
+  return stateFilePath;
+}
 
 export interface PersistedPlayerState {
   schemaVersion: number;
@@ -95,7 +104,7 @@ export async function savePlayerState(
     };
 
     // Write to temporary file first, then rename for atomic write
-    const tempFile = `${STATE_FILE}.tmp`;
+    const tempFile = `${stateFile()}.tmp`;
     await writeFile(tempFile, JSON.stringify(stateToSave, null, 2), "utf8");
 
     // Atomic rename - works on Windows since Node 10+
@@ -104,7 +113,7 @@ export async function savePlayerState(
     const maxAttempts = 3;
     while (true) {
       try {
-        await rename(tempFile, STATE_FILE);
+        await rename(tempFile, stateFile());
         break;
       } catch (error: unknown) {
         const err = error as NodeJS.ErrnoException;
@@ -114,8 +123,8 @@ export async function savePlayerState(
         }
         // On retry, try removing target first (Windows file locking)
         try {
-          if (existsSync(STATE_FILE)) {
-            await unlink(STATE_FILE);
+          if (existsSync(stateFile())) {
+            await unlink(stateFile());
           }
         } catch {
           // Ignore unlink errors during retry
@@ -158,9 +167,9 @@ export function savePlayerStateSync(
       schemaVersion: SCHEMA_VERSION,
       lastUpdated: new Date().toISOString(),
     };
-    const tempFile = `${STATE_FILE}.exit.tmp`;
+    const tempFile = `${stateFile()}.exit.tmp`;
     writeFileSync(tempFile, JSON.stringify(stateToSave, null, 2), "utf8");
-    renameSync(tempFile, STATE_FILE);
+    renameSync(tempFile, stateFile());
   } catch (error) {
     logger.error("PlayerStateService", "Failed to save player state on exit", {
       ...formatErrorData(error),
@@ -173,12 +182,12 @@ export function savePlayerStateSync(
  */
 export async function loadPlayerState(): Promise<PersistedPlayerState | null> {
   try {
-    if (!existsSync(STATE_FILE)) {
+    if (!existsSync(stateFile())) {
       logger.debug("PlayerStateService", "No saved state file found");
       return null;
     }
 
-    const data = await readFile(STATE_FILE, "utf8");
+    const data = await readFile(stateFile(), "utf8");
     const state = JSON.parse(data) as PersistedPlayerState;
 
     // Validate schema version
@@ -223,8 +232,8 @@ export async function loadPlayerState(): Promise<PersistedPlayerState | null> {
  */
 export async function clearPlayerState(): Promise<void> {
   try {
-    if (existsSync(STATE_FILE)) {
-      await unlink(STATE_FILE);
+    if (existsSync(stateFile())) {
+      await unlink(stateFile());
       logger.info("PlayerStateService", "Cleared player state");
     }
   } catch (error) {

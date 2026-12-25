@@ -630,6 +630,7 @@ import {
   invalidateCachedStreamUrl,
 } from "../services/youtube-music/ytdlp-stream-url.ts";
 import { resolveTrackPlayUrl } from "../utils/local-track.ts";
+import { nextSeekPosition } from "../utils/seek.ts";
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
@@ -638,6 +639,13 @@ function PlayerManager() {
   const progressIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const musicService = getMusicService();
   const playerService = getPlayerService();
+  const progressRef = useRef(state.progress);
+  const durationRef = useRef(state.duration);
+
+  useEffect(() => {
+    progressRef.current = state.progress;
+    durationRef.current = state.duration;
+  }, [state.progress, state.duration]);
 
   // Initialize MPRIS (Linux only, no-ops on other platforms)
   useEffect(() => {
@@ -649,6 +657,26 @@ function PlayerManager() {
       },
       onNext: () => dispatch({ category: "NEXT" }),
       onPrevious: () => dispatch({ category: "PREVIOUS" }),
+      onSeek: (offsetMicroseconds: number) => {
+        dispatch({
+          category: "SEEK",
+          position: nextSeekPosition(
+            progressRef.current,
+            offsetMicroseconds / 1_000_000,
+            durationRef.current,
+          ),
+        });
+      },
+      onSeekTo: (positionMicroseconds: number) => {
+        dispatch({
+          category: "SEEK",
+          position: nextSeekPosition(
+            0,
+            positionMicroseconds / 1_000_000,
+            durationRef.current,
+          ),
+        });
+      },
     });
   }, [dispatch]);
 

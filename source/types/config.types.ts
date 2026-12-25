@@ -74,6 +74,8 @@ export interface Config {
   mpvExtraArgs?: string;
   /** Show network status indicator in UI (default true). */
   showNetworkStatus?: boolean;
+  /** Show album art in now-playing when the terminal supports color art (default true). */
+  showAlbumArt?: boolean;
   /** Refresh smart playlists from history on app launch (default false). */
   smartPlaylistsRefreshOnLaunch?: boolean;
   subtitlesEnabled?: boolean;

@@ -23,7 +23,7 @@ This document tracks potential features, enhancements, and improvements for yout
 - Implemented **Mini Player Mode** - Compact single-line player for use alongside other terminal work
 - Planned **Multiple Audio Backends** - Support VLC and ffplay as alternatives to mpv
 - Planned **Configurable Audio Output Device** - Select audio output device (useful for DACs, multi-monitor setups)
-- Partial **Track Seek Bar** - Display-only progress bar in TUI; interactive seek in web companion
+- Implemented **Track Seek** - `Shift+Left` / `Shift+Right` seek ±10s in the Ink TUI, mini player, immersive mode, and MPRIS
 - **Implemented Offline Mode** - Full offline mode with network status indicator (⚠️ Online/📡 Offline in header), Shift+O offline queue UI, local track detection, offline queue management, periodic network health checks (30s), seamless fallback to local files when network is unavailable, and download shortcuts (D/Shift+D in Favorites, Search, Playlists)
 - Planned **YouTube Video Support** - Play regular YouTube videos (not just music content)
 - Suggested **Smart Shuffle** - Similarity-aware shuffle that groups related songs instead of pure random
@@ -80,13 +80,13 @@ This document tracks potential features, enhancements, and improvements for yout
 - Planned **Collaborative Playlists** - Share playlists with others via a shareable link or file
 - Planned **Playlist Folders** - Organize playlists into named folders/groups
 - Implemented **Duplicate Detection** - Warn when adding a track that already exists in a playlist (force-override available)
-- Planned **Queue Snapshots** - Save and restore the current queue as a named snapshot
+- Implemented **Queue Snapshots** - Save and restore the current queue as a named snapshot (`ymc queue snapshot save|list|load`)
 - Planned **Playlist Statistics** - Show stats per playlist (total duration, top artists, play counts)
 - Planned **Track Bookmarks** - Bookmark a timestamp within a track to return to it later
 - Planned **Queue Drag-Reorder** - Reorder queue items using keyboard navigation
 - Suggested **Playlist Artwork** - Custom cover art per playlist
 - Suggested **Batch Operations** - Bulk favorite, delete, and add-to-playlist from search results
-- Suggested **Queue Import/Export** - Export current queue as a playlist file or import saved queues
+- Implemented **Queue Import/Export** - `ymc queue export` and `ymc queue import` for JSON/M3U8 queues
 - Planned **Apple Music Import** - Import playlists from Apple Music (extends the Spotify/YouTube import family)
 
 ## 🎨 User Interface
@@ -94,7 +94,7 @@ This document tracks potential features, enhancements, and improvements for yout
 ### High Priority
 
 - Implemented **Visualizer** (immersive only) - Audio visualizer rendered in the immersive Windows mode (source/immersive/visualizer/)
-- Planned **Album Art** - Display album artwork using terminal graphics protocols (sixel, kitty)
+- Implemented **Album Art** - Now-playing YouTube thumbnail rendered as truecolor half-blocks with a text fallback and Show Album Art setting
 - Planned **Split View** - Side-by-side panels for queue and search results
 
 ### Medium Priority
@@ -133,7 +133,7 @@ This document tracks potential features, enhancements, and improvements for yout
 - Implemented **Queue Management** - Full queue UI with UP NEXT preview
 - Implemented **Shuffle/Repeat/Autoplay** - Complete playback order controls
 - Implemented **Download Support** - Download from search results with progress
-- Suggested **Immersive Lyrics** - Synchronized lyrics overlay in immersive mode
+- Implemented **Immersive Lyrics** - Synchronized lyrics overlay in immersive mode (`y`)
 
 ## 🌐 Web Companion
 
@@ -153,7 +153,7 @@ This document tracks potential features, enhancements, and improvements for yout
 
 ### Medium Priority
 
-- Implemented **Interactive Seek** - Click-to-seek progress bar (not available in TUI)
+- Implemented **Interactive Seek** - Click-to-seek progress bar in the web companion; TUI uses Shift+arrow seek
 - Suggested **Web Remote Control** - Control TUI playback from phone/tablet browser
 - Implemented **Mini-Player Route** - Compact low-footprint /mini browser route for ambient control (open via /mini?mini query, pop-out button; mini.css + MiniPlayerView)
 
@@ -182,7 +182,7 @@ This document tracks potential features, enhancements, and improvements for yout
 
 - Implemented **UP NEXT Preview** - Preview upcoming tracks in queue
 - Planned **Queue Drag-Reorder** - Reorder queue items using keyboard navigation
-- Suggested **Queue Import/Export** - Export queue as playlist file or import saved queues
+- Implemented **Queue Import/Export** - Export queue as playlist file or import saved queues
 
 ## 🔌 Integration & Plugins
 
@@ -206,7 +206,7 @@ This document tracks potential features, enhancements, and improvements for yout
 - Implemented **Adblock Plugin** - Block ads and sponsored content via audio URL transformation
 - Planned **OS Credential Manager Integration** - Store secrets in macOS Keychain, Windows Credential Manager, or libsecret
 - Implemented **Token Refresh** - Background OAuth access-token refresh while TUI / immersive / web are open; cookie sessions skipped; transient failures keep credentials
-- Partial **Global Keyboard Shortcuts** - Immersive mode has global hotkeys; system-wide media keys on all platforms not implemented
+- Partial **Global Keyboard Shortcuts** - Immersive and Ink TUI register Windows media keys; Linux uses MPRIS. System-wide keys on macOS are still open
 - Planned **tmux Status Line** - Show currently playing track in the tmux status bar
 - Planned **MCP Server Mode** - Expose search/playback/queue as Model Context Protocol tools for AI assistants (reuses LLM tool executor)
 - Planned **Alfred/Raycast Extension** - macOS launcher integration for quick search and playback

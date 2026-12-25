@@ -18,6 +18,10 @@ test(
     expect(parseKeyName("\x1B[B")).toBe("down");
     expect(parseKeyName("\x1B[C")).toBe("right");
     expect(parseKeyName("\x1B[D")).toBe("left");
+    expect(parseKeyName("\x1B[1;2C")).toBe("Shift+right");
+    expect(parseKeyName("\x1B[1;2D")).toBe("Shift+left");
+    expect(parseKeyName("\x1B[1;2A")).toBe("Shift+up");
+    expect(parseKeyName("\x1B[1;2B")).toBe("Shift+down");
     expect(parseKeyName(" ")).toBe(" ");
     expect(parseKeyName("\x03")).toBe("Ctrl+C");
     expect(parseKeyName("/")).toBe("/");
@@ -388,7 +392,7 @@ test(
     const overlay = createSettingsOverlayState();
     openSettingsOverlay(overlay);
     expect(overlay.active).toBe(true);
-    expect(SETTINGS_ROW_COUNT).toBe(32);
+    expect(SETTINGS_ROW_COUNT).toBe(33);
 
     expect(handleSettingsInput(overlay, "down", SETTINGS_ROW_COUNT)).toBe(
       "none",
@@ -434,7 +438,7 @@ test(
     const sleepTimer = createSleepTimerState();
     const rows = buildImmersiveSettingsRows(config);
 
-    expect(rows.length).toBe(32);
+    expect(rows.length).toBe(33);
     expect(rows[1]?.label.includes("Theme")).toBe(true);
     expect(rows[2]?.label.includes("Stream Quality")).toBe(true);
     expect(rows[20]?.label.includes("Prefer Local")).toBe(true);
@@ -443,6 +447,7 @@ test(
     expect(rows[28]?.label.includes("Manage Plugins")).toBe(true);
     expect(rows[29]?.label.includes("Cache TTL")).toBe(true);
     expect(rows[30]?.label.includes("Cache Entries")).toBe(true);
+    expect(rows[32]?.label.includes("Show Album Art")).toBe(true);
 
     const themeMessage = await cycleImmersiveSetting(config, 1, {
       sleepTimer,
@@ -576,6 +581,8 @@ test(
     const shortcuts = buildPlayerShortcutLine(160);
     expect(shortcuts.includes("[Shift+S] Shuffle")).toBe(true);
     expect(shortcuts.includes("[Shift+A] Autoplay")).toBe(true);
+    expect(shortcuts.includes("[Shift+←→]")).toBe(true);
+    expect(shortcuts.includes("[Y]")).toBe(true);
     expect(shortcuts.includes("[,] Settings")).toBe(true);
   },
   { timeout: 60000 },

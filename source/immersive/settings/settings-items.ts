@@ -29,7 +29,7 @@ import type { SettingsRow } from "../ui/settings-overlay.ts";
 
 type ConfigService = ReturnType<typeof getConfigService>;
 
-export const IMMERSIVE_SETTINGS_COUNT = 32;
+export const IMMERSIVE_SETTINGS_COUNT = 33;
 
 const QUALITIES: Array<"low" | "medium" | "high"> = ["low", "medium", "high"];
 const DOWNLOAD_FORMATS: DownloadFormat[] = ["mp3", "m4a"];
@@ -186,6 +186,7 @@ export function buildImmersiveSettingsRows(
   const downloadFormat = config.get("downloadFormat") ?? "mp3";
   const preferLocal = config.get("preferLocalPlayback") ?? true;
   const smartRefresh = config.get("smartPlaylistsRefreshOnLaunch") ?? false;
+  const showAlbumArt = config.get("showAlbumArt") ?? true;
 
   const timerService = getSleepTimerService();
   const remainingSeconds = timerService.getRemainingSeconds();
@@ -275,6 +276,10 @@ export function buildImmersiveSettingsRows(
     {
       label: "Smart Playlists Refresh On Launch",
       value: formatOnOff(smartRefresh),
+    },
+    {
+      label: "Show Album Art",
+      value: formatOnOff(showAlbumArt),
     },
   ];
 }
@@ -555,6 +560,11 @@ export async function cycleImmersiveSetting(
       const next = !(config.get("smartPlaylistsRefreshOnLaunch") ?? false);
       config.set("smartPlaylistsRefreshOnLaunch", next);
       return `Smart playlists refresh on launch: ${formatOnOff(next)}`;
+    }
+    case 32: {
+      const next = !(config.get("showAlbumArt") ?? true);
+      config.set("showAlbumArt", next);
+      return `Show album art: ${formatOnOff(next)}`;
     }
     default:
       return null;

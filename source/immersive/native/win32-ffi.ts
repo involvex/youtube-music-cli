@@ -124,11 +124,11 @@ export async function registerMediaHotkeys(handlers: {
   const HOTKEY_PLAY_PAUSE = 1;
   const HOTKEY_NEXT = 2;
   const HOTKEY_PREVIOUS = 3;
-  const MOD_ALT = 0x0001;
+  const MOD_NOREPEAT = 0x4000;
 
-  user32.RegisterHotKey(0n, HOTKEY_PLAY_PAUSE, MOD_ALT, 0xb3);
-  user32.RegisterHotKey(0n, HOTKEY_NEXT, MOD_ALT, 0xb0);
-  user32.RegisterHotKey(0n, HOTKEY_PREVIOUS, MOD_ALT, 0xb1);
+  user32.RegisterHotKey(0n, HOTKEY_PLAY_PAUSE, MOD_NOREPEAT, 0xb3);
+  user32.RegisterHotKey(0n, HOTKEY_NEXT, MOD_NOREPEAT, 0xb0);
+  user32.RegisterHotKey(0n, HOTKEY_PREVIOUS, MOD_NOREPEAT, 0xb1);
 
   const pollTimer = setInterval(() => {
     const msg = new Uint8Array(48);

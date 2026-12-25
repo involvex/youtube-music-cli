@@ -12,6 +12,7 @@ import { useFavorites } from "../../stores/favorites.store.tsx";
 import { formatTime } from "../../utils/format.ts";
 import { ICONS } from "../../utils/icons.ts";
 import { formatNetworkStatusLabel } from "../../utils/network-status-label.ts";
+import AlbumArt from "./AlbumArt.tsx";
 
 export default function NowPlaying() {
   const { theme } = useTheme();
@@ -122,95 +123,104 @@ export default function NowPlaying() {
       borderColor={theme.colors.primary}
       paddingX={1}
     >
-      {/* Title & Artist on same line if space allows */}
       <Box>
-        <Text
-          bold
-          color={theme.colors.primary}
-        >
-          {isFavorite(track.videoId) ? `${ICONS.HEART} ` : ""}
-          {track.title}
-        </Text>
-        <Text color={theme.colors.dim}> • </Text>
-        <Text color={theme.colors.secondary}>{artists}</Text>
-        {playerState.mediaSource === "local" ? (
-          <>
+        <AlbumArt videoId={track.videoId} />
+        <Box flexDirection="column">
+          {/* Title & Artist on same line if space allows */}
+          <Box>
+            <Text
+              bold
+              color={theme.colors.primary}
+            >
+              {isFavorite(track.videoId) ? `${ICONS.HEART} ` : ""}
+              {track.title}
+            </Text>
             <Text color={theme.colors.dim}> • </Text>
-            <Text color={theme.colors.accent}>Local</Text>
-          </>
-        ) : null}
+            <Text color={theme.colors.secondary}>{artists}</Text>
+            {playerState.mediaSource === "local" ? (
+              <>
+                <Text color={theme.colors.dim}> • </Text>
+                <Text color={theme.colors.accent}>Local</Text>
+              </>
+            ) : null}
+          </Box>
+
+          {/* Album */}
+          {track.album && (
+            <Text color={theme.colors.dim}>{track.album.name}</Text>
+          )}
+
+          {/* Progress Bar */}
+          <Box>
+            <Text color={theme.colors.primary}>
+              {"█".repeat(Math.min(filledWidth, barWidth))}
+            </Text>
+            <Text color={theme.colors.dim}>
+              {"░".repeat(Math.max(0, barWidth - filledWidth))}
+            </Text>
+          </Box>
+
+          {/* Time display */}
+          <Box>
+            <Text color={theme.colors.text}>{formatTime(progress)}</Text>
+            <Text color={theme.colors.dim}> / {formatTime(duration)} </Text>
+            <Text color={theme.colors.dim}>[{percentage}%]</Text>
+            {showNetworkStatus && getOfflineState().isOffline && (
+              <Text color={theme.colors.accent}>
+                {" "}
+                {formatNetworkStatusLabel(true)}
+              </Text>
+            )}
+            {playerState.isLoading && (
+              <Text color={theme.colors.accent}> Loading...</Text>
+            )}
+            {!playerState.isPlaying && progress > 0 && (
+              <Text color={theme.colors.dim}> {ICONS.PAUSE}</Text>
+            )}
+            {playerState.shuffle && (
+              <Text
+                color={theme.colors.accent}
+                bold
+              >
+                {" "}
+                {ICONS.SHUFFLE}•
+              </Text>
+            )}
+            {playerState.repeat !== "off" && (
+              <Text
+                color={theme.colors.accent}
+                bold
+              >
+                {" "}
+                {playerState.repeat === "one"
+                  ? ICONS.REPEAT_ONE
+                  : ICONS.REPEAT_ALL}
+                •
+              </Text>
+            )}
+            {playerState.autoplay && (
+              <Text
+                color={theme.colors.accent}
+                bold
+              >
+                {" "}
+                {ICONS.AUTOPLAY}•
+              </Text>
+            )}
+            {sleepRemaining !== null && (
+              <Text color={theme.colors.warning}>
+                {" "}
+                ⏾ {formatTime(sleepRemaining)}
+              </Text>
+            )}
+          </Box>
+
+          {/* Error */}
+          {playerState.error && (
+            <Text color={theme.colors.error}>{playerState.error}</Text>
+          )}
+        </Box>
       </Box>
-
-      {/* Album */}
-      {track.album && <Text color={theme.colors.dim}>{track.album.name}</Text>}
-
-      {/* Progress Bar */}
-      <Box>
-        <Text color={theme.colors.primary}>
-          {"█".repeat(Math.min(filledWidth, barWidth))}
-        </Text>
-        <Text color={theme.colors.dim}>
-          {"░".repeat(Math.max(0, barWidth - filledWidth))}
-        </Text>
-      </Box>
-
-      {/* Time display */}
-      <Box>
-        <Text color={theme.colors.text}>{formatTime(progress)}</Text>
-        <Text color={theme.colors.dim}> / {formatTime(duration)} </Text>
-        <Text color={theme.colors.dim}>[{percentage}%]</Text>
-        {showNetworkStatus && getOfflineState().isOffline && (
-          <Text color={theme.colors.accent}>
-            {" "}
-            {formatNetworkStatusLabel(true)}
-          </Text>
-        )}
-        {playerState.isLoading && (
-          <Text color={theme.colors.accent}> Loading...</Text>
-        )}
-        {!playerState.isPlaying && progress > 0 && (
-          <Text color={theme.colors.dim}> {ICONS.PAUSE}</Text>
-        )}
-        {playerState.shuffle && (
-          <Text
-            color={theme.colors.accent}
-            bold
-          >
-            {" "}
-            {ICONS.SHUFFLE}•
-          </Text>
-        )}
-        {playerState.repeat !== "off" && (
-          <Text
-            color={theme.colors.accent}
-            bold
-          >
-            {" "}
-            {playerState.repeat === "one" ? ICONS.REPEAT_ONE : ICONS.REPEAT_ALL}
-            •
-          </Text>
-        )}
-        {playerState.autoplay && (
-          <Text
-            color={theme.colors.accent}
-            bold
-          >
-            {" "}
-            {ICONS.AUTOPLAY}•
-          </Text>
-        )}
-        {sleepRemaining !== null && (
-          <Text color={theme.colors.warning}>
-            {" "}
-            ⏾ {formatTime(sleepRemaining)}
-          </Text>
-        )}
-      </Box>
-
-      {/* Error */}
-      {playerState.error && (
-        <Text color={theme.colors.error}>{playerState.error}</Text>
-      )}
 
       {/* Subtitle Display */}
       {subtitlesEnabled && playerState.subtitle && (
