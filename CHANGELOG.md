@@ -1,3 +1,15 @@
+## [0.3.20](https://github.com/involvex/youtube-music-cli/compare/v0.3.19...v0.3.20) (2026-12-25)
+
+### Bug Fixes
+
+- persist imported playlists and show the last TUI row ([7d3f26f](https://github.com/involvex/youtube-music-cli/commit/7d3f26f39173a26a4e0f936ad033150982cbef7e))
+- **winget:** substitute bun-fmt spaced template placeholders ([a11625a](https://github.com/involvex/youtube-music-cli/commit/a11625acd83821c92562ca8d5000e75a6812e8bd))
+
+### Features
+
+- **player:** add 0.4.0 daily-driver seek, media keys, queue, art, and lyrics ([8432688](https://github.com/involvex/youtube-music-cli/commit/843268887ecbf2f3d384f0fcd8f04682efe139ac))
+- **player:** resume saved YouTube playback position ([#120](https://github.com/involvex/youtube-music-cli/issues/120)) ([0f41d80](https://github.com/involvex/youtube-music-cli/commit/0f41d8091008f717d6d3c92e857879c53378deb7))
+
 ## [0.3.19](https://github.com/involvex/youtube-music-cli/compare/v0.3.18...v0.3.19) (2026-12-07)
 
 ### Bug Fixes
