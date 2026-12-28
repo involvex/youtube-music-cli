@@ -112,6 +112,8 @@ test("COMMANDS and completions include download", async () => {
     await import("../source/services/completions/completions.service.ts");
   expect(COMMANDS.includes("download")).toBe(true);
   for (const shell of ["bash", "zsh", "powershell", "fish"]) {
-    expect(generateCompletion(shell).includes("download")).toBe(true);
+    const script = generateCompletion(shell);
+    expect(script.includes("download")).toBe(true);
+    expect(script.includes("--stdin") || script.includes("stdin")).toBe(true);
   }
 });

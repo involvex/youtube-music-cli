@@ -32,7 +32,7 @@ A powerful Terminal User Interface (TUI) music player for YouTube Music
 - 🖥️ **Immersive Mode** - Fullscreen Windows TUI with audio visualizer and disco effects
 - 🌐 **Web Companion** - Browser UI with synced playback controls (`--web`); included in every production build
 - 🔗 **Playlist Sync** - Pull YouTube Music playlists with `ymc sync`, push local membership edits with `ymc sync push`; search and list saved playlists
-- 💾 **Downloads** - Queue tracks/playlists/artists with `Shift+D` (manager: `Ctrl+Shift+D`) or `ymc download` (yt-dlp resume)
+- 💾 **Downloads** - Queue tracks/playlists/artists with `Shift+D` (manager: `Ctrl+Shift+D`) or `ymc download` / `ymc download --stdin` (yt-dlp resume)
 - 📊 **Listening Stats** - Press `o` for totals, top tracks/artists/genres, radio & live tune-ins, streaks; share with `S` / `E` or `ymc stats --share`; open an HTML year-in-review with `ymc recap`
 - 🏷️ **Metadata Tagging** - Auto-tag title/artist/album with optional cover art
 - ⚡️ **Shell Completions** - `ymc completions <bash|zsh|powershell|fish>` emits scripts you can source or save so the CLI (also available as `ymc`) tab-completes subcommands and flags
@@ -49,7 +49,7 @@ Your support helps keep this project alive and improving!
 
 ## Roadmap
 
-Visit [`SUGGESTIONS.md`](SUGGESTIONS.md) for the backlog and [`docs/roadmap.md`](docs/roadmap.md) for current focus. Latest stable is **0.3.19**. Current builds add TUI/immersive seek (`Shift+←/→`), Windows media keys, `ymc queue import` and named snapshots, album art, immersive lyrics (`y`), and session position resume. Next up: `ymc download --stdin` and station history in immersive/web.
+Visit [`SUGGESTIONS.md`](SUGGESTIONS.md) for the backlog and [`docs/roadmap.md`](docs/roadmap.md) for current focus. Latest stable is **0.3.20**. Current builds add TUI/immersive seek (`Shift+←/→`), Windows media keys, `ymc queue import` and named snapshots, album art, immersive lyrics (`y`), session position resume, `ymc download --stdin`, and radio station Recents in immersive and web. Next up: FLAC/OGG download formats and live stream recording.
 
 ## What's new in 0.1.0
 
@@ -233,6 +233,9 @@ ymc sync search "query"
 
 # List your synced playlists
 ymc sync list
+
+# Download tracks from stdin (one id, URL, or playlist id per line)
+ymc download --stdin < tracks.txt
 
 # Export, import, and snapshot the persisted queue
 ymc queue export json queue.json
@@ -529,7 +532,7 @@ Config is stored in `~/.youtube-music-cli/config.json`:
 - Enable/disable downloads in **Settings** (`,`).
 - Set your download directory in **Settings → Download Folder**.
 - Choose format in **Settings → Download Format** (`mp3` or `m4a`).
-- Download from the TUI with `Shift+D` (press again to cancel), or headless with `ymc download <track-id|url|playlist-id>`.
+- Download from the TUI with `Shift+D` (press again to cancel), or headless with `ymc download <track-id|url|playlist-id>` or `ymc download --stdin` (one target per line).
 - Interrupted yt-dlp downloads keep the partial `.source` file and resume on the next attempt; stream/mpv fallbacks restart from scratch.
 - Downloads are saved as:
   - `<downloadDirectory>/<artist>/<album>/<title> [<videoId>].mp3` (or `.m4a`)

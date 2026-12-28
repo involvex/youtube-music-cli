@@ -45,6 +45,7 @@ import {
   formatPlaybackErrorMessage,
   isYouTubeBotCheckError,
 } from "../services/player/ytdl-cookies.ts";
+import { recordRadioStationPlay } from "../services/radio-stations/radio-station-history.service.ts";
 import { getRadioService } from "../services/radio/radio.service.ts";
 import { getScrobblingService } from "../services/scrobbling/scrobbling.service.ts";
 import { getWebServerManager } from "../services/web/web-server-manager.ts";
@@ -1986,6 +1987,10 @@ export function PlayerProvider({
     // Set up handler for incoming commands from web clients
     const unsubscribe = streamingService.onMessage(message => {
       if (message.type === "command") {
+        if (message.action.category === "PLAY_STREAM") {
+          recordRadioStationPlay(message.action.station);
+          getWebServerManager().refreshRadioHistory();
+        }
         dispatch(message.action);
       }
     });

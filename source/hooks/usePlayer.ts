@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { getConfigService } from "../services/config/config.service.ts";
 import { recordRadioStationPlay } from "../services/radio-stations/radio-station-history.service.ts";
 import { getRadioService } from "../services/radio/radio.service.ts";
+import { getWebServerManager } from "../services/web/web-server-manager.ts";
 import { usePlayer as usePlayerStore } from "../stores/player.store.tsx";
 import type { RadioStation } from "../types/radio-station.types.ts";
 import type { RadioSeed } from "../types/radio.types.ts";
@@ -78,6 +79,7 @@ export function usePlayer() {
   const playStream = useCallback(
     (station: RadioStation) => {
       recordRadioStationPlay(station);
+      getWebServerManager().refreshRadioHistory();
       dispatch({ category: "PLAY_STREAM", station });
     },
     [dispatch],

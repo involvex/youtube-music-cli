@@ -26,6 +26,6 @@ Download pipeline and on-disk playback index for youtube-music-cli.
 ## UI / CLI
 
 - Ink / immersive: Shift+D download; Shift+D again cancels; progress via `formatDownloadProgress`.
-- CLI: `ymc download <track-id|youtube-url|saved-playlist-id>` (headless; Ctrl+C cancels).
+- CLI: `ymc download <track-id|youtube-url|saved-playlist-id>` or `ymc download --stdin` (headless; Ctrl+C cancels).
 - Settings: Prefer Local Playback ON/OFF.
 - Playing a downloaded track prefers disk when `preferLocalPlayback` is true.

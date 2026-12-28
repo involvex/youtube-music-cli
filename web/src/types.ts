@@ -144,6 +144,7 @@ export interface ServerMessage {
     | "config-update"
     | "live-streams-list"
     | "radio-search-results"
+    | "radio-history-list"
     | "favorites-list";
   state?: Partial<PlayerState>;
   event?: string;
@@ -163,6 +164,7 @@ export interface ClientMessage {
     | "config-update"
     | "live-streams-request"
     | "radio-search-request"
+    | "radio-history-request"
     | "favorites-request"
     | "favorites-toggle";
   action?: PlayerAction;

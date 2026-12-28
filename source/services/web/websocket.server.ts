@@ -40,6 +40,7 @@ interface WebSocketServerOptions {
   onConfigUpdate?: (config: Record<string, unknown>) => void;
   onLiveStreamsRequest?: () => void;
   onRadioSearchRequest?: (query: string, countrycode?: string) => void;
+  onRadioHistoryRequest?: () => void;
   onFavoritesRequest?: () => void;
   onFavoritesToggle?: (track: Track) => void;
 }
@@ -63,6 +64,7 @@ class WebSocketServerClass {
   private onConfigUpdate?: (config: Record<string, unknown>) => void;
   private onLiveStreamsRequest?: () => void;
   private onRadioSearchRequest?: (query: string, countrycode?: string) => void;
+  private onRadioHistoryRequest?: () => void;
   private onFavoritesRequest?: () => void;
   private onFavoritesToggle?: (track: Track) => void;
 
@@ -88,6 +90,7 @@ class WebSocketServerClass {
     this.onConfigUpdate = options.onConfigUpdate;
     this.onLiveStreamsRequest = options.onLiveStreamsRequest;
     this.onRadioSearchRequest = options.onRadioSearchRequest;
+    this.onRadioHistoryRequest = options.onRadioHistoryRequest;
     this.onFavoritesRequest = options.onFavoritesRequest;
     this.onFavoritesToggle = options.onFavoritesToggle;
 
@@ -296,6 +299,12 @@ class WebSocketServerClass {
       case "radio-search-request":
         if (this.onRadioSearchRequest) {
           this.onRadioSearchRequest(message.query, message.countrycode);
+        }
+        break;
+
+      case "radio-history-request":
+        if (this.onRadioHistoryRequest) {
+          this.onRadioHistoryRequest();
         }
         break;
 

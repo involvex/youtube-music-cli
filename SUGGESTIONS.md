@@ -169,7 +169,7 @@ This document tracks potential features, enhancements, and improvements for yout
 ### Medium Priority
 
 - Implemented **Station Favorites** - Save favorite radio stations (persisted to radio-favorites.json, toggle in TUI + immersive)
-- Suggested **Station History** - Track recently played radio stations
+- Implemented **Station History** - Track recently played radio stations; Recents in Ink, immersive, and web Live
 
 ## 📜 Queue & History
 
@@ -245,7 +245,7 @@ This document tracks potential features, enhancements, and improvements for yout
 - Implemented **Configurable Cache TTL** - cacheTtlMinutes/cacheMaxEntries settings drive shared search/suggestions caches
 - Planned **Multi-instance Sync** - Sync playback state across multiple terminal sessions
 - Planned **Battery Saver Mode** - Reduce IPC polling frequency when running on battery power
-- Planned **CLI Pipe Mode** - Accept track URLs or IDs via stdin for scripting use cases
+- Implemented **CLI Pipe Mode** - `ymc play --stdin` and `ymc download --stdin` accept track URLs or IDs via stdin
 - Partial **Better Error Messages** - formatError() / formatErrorData() utilities exist but not universally applied
 - Suggested **Performance Profiling** - Built-in performance monitoring and timing tools
 - Suggested **CLI Playlist CRUD** - Full playlist management via CLI flags for scripting
