@@ -33,6 +33,7 @@ function App() {
   const [currentView, setCurrentView] = useState<AppView>("player");
   const [liveStations, setLiveStations] = useState<RadioStation[]>([]);
   const [radioResults, setRadioResults] = useState<RadioStation[]>([]);
+  const [recentStations, setRecentStations] = useState<RadioStation[]>([]);
   const [isSearchingRadio, setIsSearchingRadio] = useState(false);
   const [favorites, setFavorites] = useState<Track[]>([]);
 
@@ -80,6 +81,8 @@ function App() {
         ) {
           setIsSearchingRadio(false);
           setRadioResults(message.stations);
+        } else if (message.type === "radio-history-list" && message.stations) {
+          setRecentStations(message.stations);
         } else if (message.type === "favorites-list" && message.tracks) {
           setFavorites(message.tracks);
         }
@@ -188,6 +191,7 @@ function App() {
 
   const handleRequestLiveStreams = () => {
     send({ type: "live-streams-request" });
+    send({ type: "radio-history-request" });
   };
 
   const handleSearchRadio = (query: string, countrycode?: string) => {
@@ -359,6 +363,7 @@ function App() {
       {currentView === "live" && (
         <LiveView
           liveStations={liveStations}
+          recentStations={recentStations}
           radioResults={radioResults}
           isConnected={isConnected}
           isSearching={isSearchingRadio}

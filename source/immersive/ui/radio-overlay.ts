@@ -3,6 +3,7 @@ import {
   isRadioFavorite,
   toggleRadioFavorite,
 } from "../../services/radio-stations/radio-favorites.service.ts";
+import { getRadioStationHistory } from "../../services/radio-stations/radio-station-history.service.ts";
 import {
   flattenRadioStations,
   getBuiltinStations,
@@ -25,6 +26,7 @@ export interface RadioOverlayState {
   status: string | null;
   searchQuery: string;
   favorites: readonly RadioStation[];
+  recents: readonly RadioStation[];
   builtins: readonly RadioStation[];
   remote: RadioStation[];
   countryIndex: number;
@@ -50,6 +52,7 @@ export function createRadioOverlayState(): RadioOverlayState {
     status: null,
     searchQuery: "",
     favorites: getRadioFavorites(),
+    recents: getRadioStationHistory(),
     builtins: getBuiltinStations(),
     remote: [],
     countryIndex: 0,
@@ -62,6 +65,7 @@ export function getRadioOverlayStations(
 ): RadioStation[] {
   return flattenRadioStations({
     favorites: state.favorites,
+    recents: state.recents,
     builtins: state.builtins,
     remote: state.remote,
   });
@@ -71,6 +75,19 @@ function buildDisplayRows(state: RadioOverlayState): DisplayRow[] {
   const rows: DisplayRow[] = [];
   let flatIndex = 0;
   const favoriteIds = new Set(state.favorites.map(station => station.id));
+  const pinnedIds = new Set(favoriteIds);
+
+  const recentStations = state.recents.filter(
+    station => !favoriteIds.has(station.id),
+  );
+  if (recentStations.length > 0) {
+    rows.push({ kind: "header", label: "Recent" });
+    for (const station of recentStations) {
+      pinnedIds.add(station.id);
+      rows.push({ kind: "station", station, flatIndex });
+      flatIndex += 1;
+    }
+  }
 
   if (state.favorites.length > 0) {
     rows.push({ kind: "header", label: "Favorites" });
@@ -80,7 +97,7 @@ function buildDisplayRows(state: RadioOverlayState): DisplayRow[] {
     }
   }
 
-  const local = state.builtins.filter(station => !favoriteIds.has(station.id));
+  const local = state.builtins.filter(station => !pinnedIds.has(station.id));
   if (local.length > 0) {
     rows.push({ kind: "header", label: "Local" });
     for (const station of local) {
@@ -97,7 +114,7 @@ function buildDisplayRows(state: RadioOverlayState): DisplayRow[] {
   rows.push({ kind: "header", label: remoteLabel });
 
   for (const station of state.remote) {
-    if (favoriteIds.has(station.id)) {
+    if (pinnedIds.has(station.id)) {
       continue;
     }
     rows.push({ kind: "station", station, flatIndex });
@@ -123,6 +140,7 @@ export function openRadioOverlay(state: RadioOverlayState): void {
   state.selectedIndex = 0;
   state.searchQuery = "";
   state.favorites = getRadioFavorites();
+  state.recents = getRadioStationHistory();
   state.builtins = getBuiltinStations();
   state.remote = [];
   state.loading = true;
@@ -146,6 +164,7 @@ export function applyRadioStationList(
   status: string,
 ): void {
   state.favorites = list.favorites;
+  state.recents = list.recents ?? getRadioStationHistory();
   state.builtins = list.builtins;
   state.remote = list.remote;
   state.loading = false;
@@ -186,6 +205,7 @@ export function toggleSelectedRadioFavorite(state: RadioOverlayState): void {
 
   const added = toggleRadioFavorite(station);
   state.favorites = getRadioFavorites();
+  state.recents = getRadioStationHistory();
   state.status = added
     ? `Favorited ${station.name}`
     : `Removed ${station.name} from favorites`;

@@ -37,8 +37,10 @@ import {
 import { getPlayerService } from "../services/player/player.service.ts";
 import { getResumeOffsetSeconds } from "../services/player/resume-offset.ts";
 import { formatPlaybackErrorMessage } from "../services/player/ytdl-cookies.ts";
+import { recordRadioStationPlay } from "../services/radio-stations/radio-station-history.service.ts";
 import { DISCOVERY_RADIO_SEED } from "../services/radio/discovery-queue.service.ts";
 import { getRadioService } from "../services/radio/radio.service.ts";
+import { getWebServerManager } from "../services/web/web-server-manager.ts";
 import { getMusicService } from "../services/youtube-music/api.ts";
 import { getYtDlpStreamUrl } from "../services/youtube-music/ytdlp-stream-url.ts";
 import type { Flags } from "../types/cli.types.ts";
@@ -498,6 +500,8 @@ export async function startImmersiveApp(
   };
 
   const playRadioStream = async (station: RadioStation): Promise<void> => {
+    recordRadioStationPlay(station);
+    getWebServerManager().refreshRadioHistory();
     state.playbackMode = "stream";
     state.currentStation = station;
     state.streamNowPlaying = null;

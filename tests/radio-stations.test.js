@@ -49,6 +49,8 @@ afterEach(() => {
   setRadioBrowserCachePathForTests(null);
   setRadioFavoritesPathForTests(null);
   resetRadioFavoritesForTests();
+  setRadioStationHistoryPathForTests(null);
+  resetRadioStationHistoryForTests();
 });
 
 test("builtin radio stations have unique ids and http stream URLs", () => {
@@ -309,6 +311,25 @@ test("flattenRadioStations keeps favorites then builtins before remote", () => {
   expect(flat.at(-1)?.source).toBe("radio-browser");
 });
 
+test("flattenRadioStations lists recents before favorites and skips favorited recents", () => {
+  const builtins = getBuiltinStations();
+  const recent = getStationById("rockland-kl");
+  const favorite = builtins[6];
+  expect(recent).toBeTruthy();
+  expect(favorite).toBeTruthy();
+
+  const flat = flattenRadioStations({
+    recents: [recent, favorite],
+    favorites: [favorite],
+    builtins,
+    remote: [],
+  });
+  expect(flat[0]?.id).toBe("rockland-kl");
+  expect(flat[1]?.id).toBe("swr3");
+  expect(flat.filter(station => station.id === "rockland-kl")).toHaveLength(1);
+  expect(flat.filter(station => station.id === "swr3")).toHaveLength(1);
+});
+
 test("radio overlay selects and plays a station", () => {
   const overlay = createRadioOverlayState();
   openRadioOverlay(overlay);
@@ -331,6 +352,43 @@ test("radio overlay selects and plays a station", () => {
   const action = handleRadioOverlayInput(overlay, "enter", stations.length);
   expect(action).toBe("play");
   expect(getSelectedStation(overlay)?.id).toBe(stations.at(-1)?.id);
+});
+
+test("radio overlay lists recents first and skips favorited stations", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ymc-radio-overlay-hist-"));
+  setRadioStationHistoryPathForTests(join(dir, "hist.json"));
+  resetRadioStationHistoryForTests();
+  setRadioFavoritesPathForTests(join(dir, "fav.json"));
+  resetRadioFavoritesForTests();
+
+  const recent = getStationById("rockland-kl");
+  const favorite = getStationById("swr3");
+  expect(recent).toBeTruthy();
+  expect(favorite).toBeTruthy();
+
+  recordRadioStationPlay(recent);
+  recordRadioStationPlay(favorite);
+  toggleRadioFavorite(favorite);
+
+  const overlay = createRadioOverlayState();
+  openRadioOverlay(overlay);
+  applyRadioStationList(
+    overlay,
+    {
+      favorites: getRadioFavorites(),
+      recents: getRadioStationHistory(),
+      builtins: getBuiltinStations(),
+      remote: [],
+    },
+    "ready",
+  );
+
+  const stations = getRadioOverlayStations(overlay);
+  expect(stations[0]?.id).toBe("rockland-kl");
+  expect(stations[1]?.id).toBe("swr3");
+  expect(getSelectedStation(overlay)?.id).toBe("rockland-kl");
+
+  rmSync(dir, { recursive: true, force: true });
 });
 
 test("radio overlay search, random, and country actions", () => {

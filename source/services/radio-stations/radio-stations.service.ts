@@ -15,6 +15,7 @@ export type RadioStationList = {
   favorites: readonly RadioStation[];
   builtins: readonly RadioStation[];
   remote: RadioStation[];
+  recents?: readonly RadioStation[];
   fromCache?: boolean;
   stale?: boolean;
 };
@@ -30,6 +31,15 @@ export function getStationById(id: string): RadioStation | undefined {
 export function flattenRadioStations(list: RadioStationList): RadioStation[] {
   const seen = new Set<string>();
   const flat: RadioStation[] = [];
+  const favoriteIds = new Set(list.favorites.map(station => station.id));
+
+  for (const station of list.recents ?? []) {
+    if (favoriteIds.has(station.id) || seen.has(station.id)) {
+      continue;
+    }
+    seen.add(station.id);
+    flat.push(station);
+  }
 
   for (const station of [...list.favorites, ...list.builtins, ...list.remote]) {
     if (seen.has(station.id)) {

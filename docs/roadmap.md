@@ -84,7 +84,7 @@ How ideas in `SUGGESTIONS.md` become concrete work, and what to pick up next.
 
 - **Queue export** — `ymc queue export` writes the persisted queue
 - **Playlist stats** — track-browser stats while browsing a playlist
-- **Radio station history** — recent tune-ins in the Ink radio list and `radio-station-history.json` (immersive and web lists still open)
+- **Radio station history** — recent tune-ins in the Ink radio list and `radio-station-history.json`
 - **CLI pipe mode (play)** — `ymc play --stdin` reads YouTube targets from stdin
 - **Stats recap** — share clipboard, MusicBrainz genres, radio/live tune-ins, and `ymc recap` HTML
 
@@ -100,16 +100,19 @@ How ideas in `SUGGESTIONS.md` become concrete work, and what to pick up next.
 - **Album art** — Now-playing thumbnail blocks in Ink and immersive, with text fallback and a Show Album Art setting
 - **Immersive lyrics** — `y` overlay using LyricsService with line-level sync
 
+## Shipped (CLI stdin + radio Recents)
+
+- **`ymc download --stdin`** — Headless downloads from stdin (video ids, YouTube URLs, saved playlist ids; `#` comments ignored)
+- **Radio Recents** — Station history in immersive radio overlay and the web Live view; plays from Ink, immersive, and web record `radio-station-history.json`
+
 ## Active focus (next)
 
 Prioritized by ship value (revenue, retention, scripting)—not perfection. See `SUGGESTIONS.md` for the full backlog.
 
-1. **CLI leftovers** — `ymc download --stdin`
-2. **Radio UX leftovers** — Station history in immersive and web
-3. **Format & recording** — FLAC/OGG download formats; live stream recording via yt-dlp
-4. **Distribution** — AUR / Nix flake (community packaging; binaries already on Releases)
-5. **Integrations** — MCP server mode, tmux status line, Windows SMTC artwork overlay (media keys already ship)
-6. **1.0.0 gate** — Documented install/support matrix + stability pass (not a feature dump)
+1. **Format & recording** — FLAC/OGG download formats; live stream recording via yt-dlp
+2. **Distribution** — AUR / Nix flake (community packaging; binaries already on Releases)
+3. **Integrations** — MCP server mode, tmux status line, Windows SMTC artwork overlay (media keys already ship)
+4. **1.0.0 gate** — Documented install/support matrix + stability pass (not a feature dump)
 
 ## Toward 1.0.0
 

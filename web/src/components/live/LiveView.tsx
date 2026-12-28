@@ -7,6 +7,7 @@ type LiveSubView = "catalog" | "search";
 
 interface LiveViewProps {
   liveStations: RadioStation[];
+  recentStations: RadioStation[];
   radioResults: RadioStation[];
   isConnected: boolean;
   isSearching: boolean;
@@ -19,6 +20,7 @@ interface LiveViewProps {
 
 export default function LiveView({
   liveStations,
+  recentStations,
   radioResults,
   isConnected,
   isSearching,
@@ -30,9 +32,10 @@ export default function LiveView({
 }: LiveViewProps) {
   const [subView, setSubView] = useState<LiveSubView>("catalog");
   const [hasSearched, setHasSearched] = useState(false);
+  const recentIds = new Set(recentStations.map(station => station.id));
 
   useEffect(() => {
-    if (isConnected && liveStations.length === 0) {
+    if (isConnected) {
       onRequestLiveStreams();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -76,9 +79,23 @@ export default function LiveView({
     );
   };
 
+  const catalogStations = liveStations.filter(
+    station => !recentIds.has(station.id),
+  );
+  const searchStations = radioResults.filter(
+    station => !recentIds.has(station.id),
+  );
+
   return (
     <div className="view-panel">
       <h2>Live &amp; Radio</h2>
+
+      {recentStations.length > 0 ? (
+        <section aria-label="Recent stations">
+          <h3 className="station-section-title">Recent</h3>
+          {recentStations.map(renderStationRow)}
+        </section>
+      ) : null}
 
       <div
         className="subtabs"
@@ -106,8 +123,10 @@ export default function LiveView({
       </div>
 
       {subView === "catalog" ? (
-        liveStations.length > 0 ? (
-          liveStations.map(renderStationRow)
+        catalogStations.length > 0 ? (
+          catalogStations.map(renderStationRow)
+        ) : liveStations.length > 0 ? (
+          <p className="empty-state">All live stations are listed in Recent.</p>
         ) : (
           <p className="empty-state">
             <Signal
@@ -164,8 +183,12 @@ export default function LiveView({
             </button>
           </form>
 
-          {radioResults.length > 0 ? (
-            radioResults.map(renderStationRow)
+          {searchStations.length > 0 ? (
+            searchStations.map(renderStationRow)
+          ) : radioResults.length > 0 ? (
+            <p className="empty-state">
+              Matching stations are already listed in Recent.
+            </p>
           ) : (
             <p className="empty-state">
               {hasSearched

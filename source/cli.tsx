@@ -81,6 +81,7 @@ const cli = meow(
 	  $ youtube-music-cli playlist list
 	  $ youtube-music-cli sync <playlist-id|ytm-url|list-index>
 	  $ youtube-music-cli download <track-id|youtube-url|playlist-id>
+	  $ youtube-music-cli download --stdin        Download targets from stdin (one per line)
 	  $ youtube-music-cli suggestions
 	  $ youtube-music-cli radio <track-id>
 	  $ youtube-music-cli discover
@@ -116,6 +117,7 @@ const cli = meow(
 	⬇️  Download Commands
 	  $ youtube-music-cli download <track-id|youtube-url>  Download a track (yt-dlp resume supported)
 	  $ youtube-music-cli download <playlist-id>           Download a saved local playlist
+	  $ youtube-music-cli download --stdin                 Download targets from stdin (one per line)
 
 	📋 Logs Commands
 	  $ youtube-music-cli logs                    Show recent debug logs
@@ -182,6 +184,7 @@ const cli = meow(
 	--name               Custom name for imported playlist
 	  --on-conflict        Sync push conflict strategy: abort (default), remote, local
 	  --verbose, -V        Enable verbose logging output
+	  --stdin              Read play/download targets from stdin
 	  --help, -h           Show this help
 
 	🐚 Shell Completions
@@ -198,6 +201,7 @@ const cli = meow(
 	  $ youtube-music-cli plugins install adblock
 	  $ youtube-music-cli import spotify "https://open.spotify.com/playlist/..."
 	  $ youtube-music-cli download dQw4w9WgXcQ
+	  $ youtube-music-cli download --stdin < tracks.txt
 	  $ youtube-music-cli --web --port 3000
 	  $ youtube-music-cli completions powershell | Out-String | Invoke-Expression
 `,
@@ -261,6 +265,10 @@ const cli = meow(
       help: {
         type: "boolean",
         shortFlag: "h",
+        default: false,
+      },
+      stdin: {
+        type: "boolean",
         default: false,
       },
       // Logs command flags
@@ -691,23 +699,28 @@ Built-in ids:
 
 // Handle download command (headless — never boots the TUI)
 if (command === "download") {
-  const targetInput = args.join(" ").trim();
-  if (!targetInput || targetInput === "help") {
+  const fromStdin = Boolean(cli.flags.stdin) || args[0] === "--stdin";
+  const targetInput = fromStdin ? "" : args.join(" ").trim();
+  if ((!fromStdin && !targetInput) || targetInput === "help") {
     console.log(`youtube-music-cli download
 
 Usage:
   ymc download <track-id|youtube-url>   Download a single track
   ymc download <playlist-id>            Download a saved local playlist
+  ymc download --stdin                  Download targets from stdin (one per line)
 
 Notes:
   - Requires Downloads enabled and a download directory in Settings
   - Interrupted yt-dlp downloads resume on the next run (--continue)
   - Stream URL / mpv fallbacks restart from scratch
+  - Stdin lines may be video ids, YouTube URLs, or saved playlist ids
+  - Blank lines and # comments on stdin are ignored
 
 Examples:
   ymc download dQw4w9WgXcQ
   ymc download "https://music.youtube.com/watch?v=dQw4w9WgXcQ"
   ymc download VLPLm90DCMQmtlk26B3JPo9E1cJULsgeUNrP
+  ymc download --stdin < tracks.txt
 `);
     process.exit(0);
   }
@@ -734,15 +747,52 @@ Examples:
       process.exit(1);
     }
 
-    console.log(`Resolving "${targetInput}"...`);
-    const target = await downloadService.resolveDownloadInput(targetInput);
-    if (target.tracks.length === 0) {
-      console.error(`No tracks found for "${target.name}".`);
+    const inputs: string[] = [];
+    if (fromStdin) {
+      const { parseDownloadTargetsFromText } =
+        await import("./utils/parse-download-targets.ts");
+      const stdinText = await readStdinText();
+      inputs.push(...parseDownloadTargetsFromText(stdinText));
+      if (inputs.length === 0) {
+        console.error("No download targets found on stdin.");
+        process.exit(1);
+      }
+    } else {
+      inputs.push(targetInput);
+    }
+
+    const tracks: Track[] = [];
+    const seenVideoIds = new Set<string>();
+    const names: string[] = [];
+
+    for (const input of inputs) {
+      console.log(`Resolving "${input}"...`);
+      const target = await downloadService.resolveDownloadInput(input);
+      names.push(target.name);
+      for (const track of target.tracks) {
+        if (!track.videoId || seenVideoIds.has(track.videoId)) {
+          continue;
+        }
+        seenVideoIds.add(track.videoId);
+        tracks.push(track);
+      }
+    }
+
+    if (tracks.length === 0) {
+      console.error(
+        fromStdin
+          ? "No tracks found on stdin."
+          : `No tracks found for "${names[0] ?? targetInput}".`,
+      );
       process.exit(1);
     }
 
+    const batchName =
+      names.length === 1
+        ? (names[0] ?? "download")
+        : `${names.length} stdin targets`;
     console.log(
-      `Downloading ${target.tracks.length} track(s) from "${target.name}" to ${config.directory} (${config.format})...`,
+      `Downloading ${tracks.length} track(s) from "${batchName}" to ${config.directory} (${config.format})...`,
     );
     console.log(
       "Press Ctrl+C to cancel (partial yt-dlp files are kept for resume).",
@@ -755,7 +805,7 @@ Examples:
     process.on("SIGINT", onSigint);
 
     try {
-      const summary = await downloadService.downloadTracks(target.tracks, {
+      const summary = await downloadService.downloadTracks(tracks, {
         onProgress: info => {
           console.log(`  ${formatDownloadProgress(info)}`);
         },
@@ -1322,7 +1372,10 @@ if (command === "plugins") {
       console.error(`\n✗ ${result.message}`);
       process.exit(1);
     }
-  } else if (command === "play" && args[0] === "--stdin") {
+  } else if (
+    command === "play" &&
+    (Boolean(cli.flags.stdin) || args[0] === "--stdin")
+  ) {
     (cli.flags as Flags).playStdin = true;
   } else if (command === "play" && args[0]) {
     // Play specific track

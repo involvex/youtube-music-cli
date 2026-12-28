@@ -17,6 +17,7 @@ export type ServerMessage =
   | ConfigUpdateMessage
   | LiveStreamsListMessage
   | RadioSearchResultsMessage
+  | RadioHistoryListMessage
   | FavoritesListMessage;
 
 /** Player state update message */
@@ -89,6 +90,12 @@ export interface RadioSearchResultsMessage {
   stations: RadioStation[];
 }
 
+/** Recently played radio/live stations */
+export interface RadioHistoryListMessage {
+  type: "radio-history-list";
+  stations: RadioStation[];
+}
+
 /** Favorites list message */
 export interface FavoritesListMessage {
   type: "favorites-list";
@@ -104,6 +111,7 @@ export type ClientMessage =
   | ConfigUpdateRequestMessage
   | LiveStreamsRequestMessage
   | RadioSearchRequestMessage
+  | RadioHistoryRequestMessage
   | FavoritesRequestMessage
   | FavoritesToggleMessage;
 
@@ -150,6 +158,11 @@ export interface RadioSearchRequestMessage {
   type: "radio-search-request";
   query: string;
   countrycode?: string;
+}
+
+/** Recently played radio/live stations request from client */
+export interface RadioHistoryRequestMessage {
+  type: "radio-history-request";
 }
 
 /** Favorites list request from client */

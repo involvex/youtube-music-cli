@@ -17,6 +17,10 @@ import {
 import { logger } from "../logger/logger.service.ts";
 import { getPlayerService } from "../player/player.service.ts";
 import {
+  getRadioStationHistory,
+  recordRadioStationPlay,
+} from "../radio-stations/radio-station-history.service.ts";
+import {
   flattenRadioStations,
   loadBrowseStations,
   loadSearchStations,
@@ -143,6 +147,7 @@ class WebServerManager {
         onConfigUpdate: this.handleConfigUpdate.bind(this),
         onLiveStreamsRequest: this.handleLiveStreamsRequest.bind(this),
         onRadioSearchRequest: this.handleRadioSearchRequest.bind(this),
+        onRadioHistoryRequest: this.handleRadioHistoryRequest.bind(this),
         onFavoritesRequest: this.handleFavoritesRequest.bind(this),
         onFavoritesToggle: this.handleFavoritesToggle.bind(this),
       });
@@ -272,6 +277,8 @@ class WebServerManager {
       case "PLAY_STREAM": {
         if (action.station) {
           const station = action.station;
+          recordRadioStationPlay(station);
+          this.broadcastRadioHistory();
           this.internalState.playbackMode = "stream";
           this.internalState.currentStation = station;
           this.internalState.streamNowPlaying = null;
@@ -577,6 +584,34 @@ class WebServerManager {
       });
     } catch (error) {
       logger.error("WebServerManager", "Live streams request failed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  /**
+   * Handle recently played radio/live stations request from web client
+   */
+  private handleRadioHistoryRequest(): void {
+    this.broadcastRadioHistory();
+  }
+
+  refreshRadioHistory(): void {
+    if (!this.isRunning) {
+      return;
+    }
+    this.broadcastRadioHistory();
+  }
+
+  private broadcastRadioHistory(): void {
+    try {
+      const streamingService = getWebStreamingService();
+      streamingService.broadcast({
+        type: "radio-history-list",
+        stations: [...getRadioStationHistory()],
+      });
+    } catch (error) {
+      logger.error("WebServerManager", "Radio history request failed", {
         error: error instanceof Error ? error.message : String(error),
       });
     }

@@ -10,6 +10,7 @@ export interface Flags {
   repeat?: string;
   playTrack?: string;
   playStdin?: boolean;
+  stdin?: boolean;
   searchQuery?: string;
   playPlaylist?: string;
   showSuggestions?: boolean;

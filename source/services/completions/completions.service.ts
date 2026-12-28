@@ -72,6 +72,7 @@ const FLAGS = [
   "--cookies-from-browser",
   "--name",
   "--on-conflict",
+  "--stdin",
   "--help",
   "--version",
   "--open",
@@ -154,6 +155,12 @@ _ymc_completions() {
             return ;;
         stats|recap)
             COMPREPLY=($(compgen -W "--share --export --recap --year --all --no-open" -- "$cur"))
+            return ;;
+        download)
+            COMPREPLY=($(compgen -W "--stdin" -- "$cur"))
+            return ;;
+        play)
+            COMPREPLY=($(compgen -W "--stdin" -- "$cur"))
             return ;;
         --cookies-file)
             COMPREPLY=($(compgen -f -- "$cur"))
@@ -291,6 +298,16 @@ ${commandEntries}
                 'backup:Backup or restore config and data'
             )
             _describe 'config commands' config_cmds
+            return ;;
+        download)
+            local -a download_opts
+            download_opts=('--stdin[Download targets from stdin]')
+            _describe 'download options' download_opts
+            return ;;
+        play)
+            local -a play_opts
+            play_opts=('--stdin[Play video IDs or URLs from stdin]')
+            _describe 'play options' play_opts
             return ;;
         stats|recap)
             local -a stats_opts
@@ -430,6 +447,18 @@ $ymcCompleterBlock = {
         'whoami' {
             return
         }
+        'download' {
+            $downloadFlags = @('--stdin')
+            $downloadFlags | Where-Object { $_ -like "$wordToComplete*" } |
+                ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
+            return
+        }
+        'play' {
+            $playFlags = @('--stdin')
+            $playFlags | Where-Object { $_ -like "$wordToComplete*" } |
+                ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
+            return
+        }
         { $_ -in 'stats', 'recap' } {
             $statsFlags = @('--share', '--export', '--recap', '--year', '--all', '--no-open')
             $statsFlags | Where-Object { $_ -like "$wordToComplete*" } |
@@ -512,6 +541,11 @@ function generateFishCompletion(): string {
       `complete -c ymc -n '__fish_seen_subcommand_from config' -f -a '${sub}'`,
   ).join("\n");
 
+  const stdinCompletions = [
+    `complete -c ymc -n '__fish_seen_subcommand_from download' -l stdin -d 'Download targets from stdin'`,
+    `complete -c ymc -n '__fish_seen_subcommand_from play' -l stdin -d 'Play video IDs or URLs from stdin'`,
+  ].join("\n");
+
   return `# youtube-music-cli fish completion
 # Save to: ~/.config/fish/completions/ymc.fish
 #   ymc completions fish > ~/.config/fish/completions/ymc.fish
@@ -543,6 +577,9 @@ ${completionsCompletions}
 
 # Logs subcommands
 ${logsCompletions}
+
+# Stdin flags
+${stdinCompletions}
 
 # Config subcommands
 ${configCompletions}
