@@ -241,7 +241,7 @@ async function readManifest(
   }
 }
 
-function validatePathTraversal(
+export function validatePathTraversal(
   baseDir: string,
   targetPath: string,
   context: string,
