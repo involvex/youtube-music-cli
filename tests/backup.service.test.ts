@@ -1,10 +1,21 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import {
   getBackupService,
   resetBackupServiceForTests,
+  validatePathTraversal,
 } from "../source/services/config/backup.service.ts";
+import {
+  BACKUP_DIR_NAME,
+  BACKUP_SCHEMA_VERSION,
+  type BackupManifest,
+  MANIFEST_FILE,
+} from "../source/types/backup.types.ts";
+import { CONFIG_DIR } from "../source/utils/constants.ts";
 import { formatBytes } from "../source/utils/format.ts";
 import { createMutex } from "../source/utils/lock.ts";
 
@@ -101,38 +112,33 @@ describe("BackupService validation", () => {
 });
 
 describe("BackupService path traversal validation", () => {
-  const TEST_CONFIG_DIR = "C:\\Users\\test\\.youtube-music-cli";
-
-  function validatePathTraversal(baseDir: string, targetPath: string): void {
-    const resolvedBase = path.resolve(baseDir);
-    const resolvedTarget = path.resolve(targetPath);
-
-    if (
-      !resolvedTarget.startsWith(resolvedBase + path.sep) &&
-      resolvedTarget !== resolvedBase
-    ) {
-      throw new Error(`Path traversal attempt detected: ${targetPath}`);
-    }
-  }
+  const TEST_CONFIG_DIR = path.join(
+    tmpdir(),
+    "ymc-backup-traversal-test",
+    ".youtube-music-cli",
+  );
+  const CONTEXT = "test restore";
 
   test("allows paths within config directory", () => {
     expect(() =>
       validatePathTraversal(
         TEST_CONFIG_DIR,
         path.join(TEST_CONFIG_DIR, "config.json"),
+        CONTEXT,
       ),
     ).not.toThrow();
     expect(() =>
       validatePathTraversal(
         TEST_CONFIG_DIR,
         path.join(TEST_CONFIG_DIR, "subdir", "file.json"),
+        CONTEXT,
       ),
     ).not.toThrow();
   });
 
   test("allows config directory itself", () => {
     expect(() =>
-      validatePathTraversal(TEST_CONFIG_DIR, TEST_CONFIG_DIR),
+      validatePathTraversal(TEST_CONFIG_DIR, TEST_CONFIG_DIR, CONTEXT),
     ).not.toThrow();
   });
 
@@ -141,6 +147,7 @@ describe("BackupService path traversal validation", () => {
       validatePathTraversal(
         TEST_CONFIG_DIR,
         path.join(TEST_CONFIG_DIR, "..", "config.json"),
+        CONTEXT,
       ),
     ).toThrow("Path traversal attempt detected");
   });
@@ -149,7 +156,8 @@ describe("BackupService path traversal validation", () => {
     expect(() =>
       validatePathTraversal(
         TEST_CONFIG_DIR,
-        "C:\\Windows\\System32\\config.json",
+        path.join(tmpdir(), "ymc-backup-traversal-outside", "config.json"),
+        CONTEXT,
       ),
     ).toThrow("Path traversal attempt detected");
   });
@@ -159,6 +167,7 @@ describe("BackupService path traversal validation", () => {
       validatePathTraversal(
         TEST_CONFIG_DIR,
         path.join(TEST_CONFIG_DIR, "..", "..", "etc", "passwd"),
+        CONTEXT,
       ),
     ).toThrow("Path traversal attempt detected");
   });
@@ -168,6 +177,7 @@ describe("BackupService path traversal validation", () => {
       validatePathTraversal(
         TEST_CONFIG_DIR,
         path.join(TEST_CONFIG_DIR, "logs", "..", "..", "config.json"),
+        CONTEXT,
       ),
     ).toThrow("Path traversal attempt detected");
   });
@@ -183,10 +193,48 @@ describe("BackupService restoreBackup path traversal", () => {
   });
 
   test("rejects backup with path traversal in manifest", async () => {
-    // This test validates the path traversal logic that's built into restoreBackup
-    // We can't easily test the full restore without a real backup, but we can verify
-    // the validation function is exported or testable
-    // The actual validation is done inline in restoreBackup method
-    expect(true).toBe(true); // Placeholder - the validation is tested above
+    const backupService = getBackupService();
+    const suffix = `${process.pid}-${Date.now()}`;
+    const backupName = `backup-traversal-test-${suffix}`;
+    const probeName = `path-traversal-probe-${suffix}.txt`;
+    const backupPath = path.join(CONFIG_DIR, BACKUP_DIR_NAME, backupName);
+    const srcPayload = path.resolve(backupPath, "..", probeName);
+    const escapedDest = path.resolve(CONFIG_DIR, "..", probeName);
+    const payload = "path traversal probe";
+    const manifest: BackupManifest = {
+      schemaVersion: BACKUP_SCHEMA_VERSION,
+      createdAt: new Date().toISOString(),
+      appVersion: "test",
+      files: [
+        {
+          relativePath: `../${probeName}`,
+          size: payload.length,
+          isDirectory: false,
+        },
+      ],
+      totalSize: payload.length,
+      fileCount: 1,
+    };
+
+    try {
+      await rm(escapedDest, { force: true });
+      await mkdir(backupPath, { recursive: true });
+      await writeFile(
+        path.join(backupPath, MANIFEST_FILE),
+        JSON.stringify(manifest, null, 2),
+        "utf8",
+      );
+      await writeFile(srcPayload, payload, "utf8");
+
+      // force skips the interactive prompt; dryRun returns before validation
+      await expect(
+        backupService.restoreBackup(backupName, { force: true }),
+      ).rejects.toThrow("Path traversal attempt detected");
+      expect(existsSync(escapedDest)).toBe(false);
+    } finally {
+      await rm(backupPath, { recursive: true, force: true });
+      await rm(srcPayload, { force: true });
+      await rm(escapedDest, { force: true });
+    }
   });
 });
