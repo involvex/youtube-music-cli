@@ -19,7 +19,11 @@ import {
   type SleepTimerPreset,
 } from "../../services/sleep-timer/sleep-timer.service.ts";
 import type { EqualizerPreset } from "../../types/config.types.ts";
-import { DOWNLOAD_FORMATS } from "../../types/config.types.ts";
+import {
+  DOWNLOAD_FORMATS,
+  normalizeRecordingMaxMinutes,
+  RECORDING_MAX_MINUTES_PRESETS,
+} from "../../types/config.types.ts";
 import type { LLMProvider } from "../../types/llm.types.ts";
 import { ensureDownloadDirectory } from "../../utils/download-path.ts";
 import { formatTime } from "../../utils/format.ts";
@@ -27,7 +31,7 @@ import type { SettingsRow } from "../ui/settings-overlay.ts";
 
 type ConfigService = ReturnType<typeof getConfigService>;
 
-export const IMMERSIVE_SETTINGS_COUNT = 33;
+export const IMMERSIVE_SETTINGS_COUNT = 34;
 
 const QUALITIES: Array<"low" | "medium" | "high"> = ["low", "medium", "high"];
 const CROSSFADE_PRESETS = [0, 1, 2, 3, 5];
@@ -277,6 +281,13 @@ export function buildImmersiveSettingsRows(
     {
       label: "Show Album Art",
       value: formatOnOff(showAlbumArt),
+    },
+    {
+      label: "Recording Max Minutes",
+      value:
+        normalizeRecordingMaxMinutes(config.get("recordingMaxMinutes")) === 0
+          ? "Unlimited"
+          : `${normalizeRecordingMaxMinutes(config.get("recordingMaxMinutes"))}m`,
     },
   ];
 }
@@ -562,6 +573,21 @@ export async function cycleImmersiveSetting(
       const next = !(config.get("showAlbumArt") ?? true);
       config.set("showAlbumArt", next);
       return `Show album art: ${formatOnOff(next)}`;
+    }
+    case 33: {
+      const current = normalizeRecordingMaxMinutes(
+        config.get("recordingMaxMinutes"),
+      );
+      const currentIndex = RECORDING_MAX_MINUTES_PRESETS.indexOf(current);
+      const next =
+        RECORDING_MAX_MINUTES_PRESETS[
+          (currentIndex === -1 ? 0 : currentIndex + 1) %
+            RECORDING_MAX_MINUTES_PRESETS.length
+        ] ?? 0;
+      config.set("recordingMaxMinutes", next);
+      return next === 0
+        ? "Recording max minutes: Unlimited"
+        : `Recording max minutes: ${next}m`;
     }
     default:
       return null;

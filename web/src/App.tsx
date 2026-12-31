@@ -36,6 +36,11 @@ function App() {
   const [recentStations, setRecentStations] = useState<RadioStation[]>([]);
   const [isSearchingRadio, setIsSearchingRadio] = useState(false);
   const [favorites, setFavorites] = useState<Track[]>([]);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingStartedAt, setRecordingStartedAt] = useState<string | null>(
+    null,
+  );
+  const [recordingError, setRecordingError] = useState<string | null>(null);
 
   const currentTrack = usePlayerStore(
     (state: PlayerStore) => state.currentTrack,
@@ -85,6 +90,10 @@ function App() {
           setRecentStations(message.stations);
         } else if (message.type === "favorites-list" && message.tracks) {
           setFavorites(message.tracks);
+        } else if (message.type === "recording-state") {
+          setIsRecording(Boolean(message.isRecording));
+          setRecordingStartedAt(message.startedAt ?? null);
+          setRecordingError(message.error ?? null);
         }
       },
     },
@@ -101,8 +110,21 @@ function App() {
   useEffect(() => {
     if (isConnected) {
       send({ type: "favorites-request" });
+      send({ type: "recording-state-request" });
     }
   }, [isConnected, send]);
+
+  useEffect(() => {
+    if (!isConnected || !isRecording) {
+      return;
+    }
+    const interval = setInterval(() => {
+      send({ type: "recording-state-request" });
+    }, 1000);
+    return () => {
+      clearInterval(interval);
+    };
+  }, [isConnected, isRecording, send]);
 
   useEffect(() => {
     const playIcon = isPlaying ? "▶ " : "⏸ ";
@@ -201,6 +223,14 @@ function App() {
 
   const handlePlayStation = (station: RadioStation) => {
     sendCommand({ category: "PLAY_STREAM", station });
+  };
+
+  const handleToggleRecording = () => {
+    send({
+      type: "recording-toggle",
+      station:
+        playbackMode === "stream" ? (currentStation ?? undefined) : undefined,
+    });
   };
 
   const handleRequestFavorites = () => {
@@ -372,6 +402,10 @@ function App() {
           onPlayStation={handlePlayStation}
           onRequestLiveStreams={handleRequestLiveStreams}
           onSearchRadio={handleSearchRadio}
+          isRecording={isRecording}
+          recordingStartedAt={recordingStartedAt}
+          recordingError={recordingError}
+          onToggleRecording={handleToggleRecording}
         />
       )}
 

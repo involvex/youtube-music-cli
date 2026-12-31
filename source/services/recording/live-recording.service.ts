@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 
+import { normalizeRecordingMaxMinutes } from "../../types/config.types.ts";
 import type { LiveStreamEntry } from "../../types/live-stream.types.ts";
 import { CONFIG_DIR } from "../../utils/constants.ts";
 import { normalizeDownloadDirectory } from "../../utils/download-path.ts";
@@ -506,11 +507,15 @@ export class LiveRecordingService {
         "A live recording is already in progress. Stop it before starting another.",
       );
     }
-    if (options.durationSeconds !== undefined) {
-      if (
-        !Number.isFinite(options.durationSeconds) ||
-        options.durationSeconds <= 0
-      ) {
+    const configuredMaxMinutes = normalizeRecordingMaxMinutes(
+      getConfigService().get("recordingMaxMinutes"),
+    );
+    const durationSeconds =
+      options.durationSeconds ??
+      (configuredMaxMinutes > 0 ? configuredMaxMinutes * 60 : undefined);
+
+    if (durationSeconds !== undefined) {
+      if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
         throw new Error(
           "Recording duration must be a positive number of seconds.",
         );
@@ -598,10 +603,10 @@ export class LiveRecordingService {
       this.finish(active, code, signal);
     });
 
-    if (options.durationSeconds !== undefined) {
+    if (durationSeconds !== undefined) {
       active.durationTimer = setTimeout(() => {
         void this.stop();
-      }, options.durationSeconds * 1000);
+      }, durationSeconds * 1000);
       active.durationTimer.unref?.();
     }
 

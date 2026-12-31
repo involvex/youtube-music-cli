@@ -29,6 +29,27 @@ export function isDownloadFormat(value: unknown): value is DownloadFormat {
 export function normalizeDownloadFormat(value: unknown): DownloadFormat {
   return isDownloadFormat(value) ? value : DEFAULT_DOWNLOAD_FORMAT;
 }
+
+/** Canonical cycle order for recording max-duration settings (0 = unlimited). */
+export const RECORDING_MAX_MINUTES_PRESETS: readonly number[] = [
+  0, 15, 30, 60, 120,
+];
+
+export const DEFAULT_RECORDING_MAX_MINUTES = 0;
+
+/** Coerce an untrusted/persisted value to a recording cap in minutes. */
+export function normalizeRecordingMaxMinutes(value: unknown): number {
+  const parsed =
+    typeof value === "number"
+      ? value
+      : typeof value === "string"
+        ? Number(value)
+        : Number.NaN;
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return DEFAULT_RECORDING_MAX_MINUTES;
+  }
+  return Math.min(Math.floor(parsed), 24 * 60);
+}
 export type EqualizerPreset =
   "flat" | "bass_boost" | "vocal" | "bright" | "warm";
 export type CookiesFromBrowser = "chrome" | "firefox" | "edge" | "brave";
@@ -95,6 +116,11 @@ export interface Config {
    * `<downloadDirectory>/recordings` when unset but a download folder is set.
    */
   recordingDirectory?: string;
+  /**
+   * Stop a live/radio recording after this many minutes (0 = unlimited).
+   * Used when a recording starts without an explicit `--duration`.
+   */
+  recordingMaxMinutes?: number;
   /** Prefer on-disk downloads over YouTube when a local file exists (default true). */
   preferLocalPlayback?: boolean;
   /**

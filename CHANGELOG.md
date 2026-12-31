@@ -4,6 +4,7 @@
 
 - **cli:** download tracks from stdin with `ymc download --stdin`
 - **radio:** show station Recents in immersive and web Live
+- **recording:** radio and web Live record controls; optional `recordingMaxMinutes` cap
 
 ## [0.3.20](https://github.com/involvex/youtube-music-cli/compare/v0.3.19...v0.3.20) (2026-12-25)
 

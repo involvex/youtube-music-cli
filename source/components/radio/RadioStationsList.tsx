@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useKeyBinding } from "../../hooks/useKeyboard.ts";
 import { useKeyboardBlocker } from "../../hooks/useKeyboardBlocker.tsx";
+import { useLiveRecordingStatus } from "../../hooks/useLiveRecordingStatus.ts";
 import { useNavigation } from "../../hooks/useNavigation.ts";
 import { usePlayer } from "../../hooks/usePlayer.ts";
 import { useTerminalSize } from "../../hooks/useTerminalSize.ts";
@@ -21,6 +22,7 @@ import {
   loadRandomStation,
   loadSearchStations,
 } from "../../services/radio-stations/radio-stations.service.ts";
+import { toggleStationRecording } from "../../services/recording/recording-toggle.ts";
 import type { RadioStation } from "../../types/radio-station.types.ts";
 import { RADIO_COUNTRY_OPTIONS } from "../../types/radio-station.types.ts";
 import { truncate } from "../../utils/format.ts";
@@ -103,6 +105,7 @@ function friendlyNetworkError(error: unknown): string {
 export default function RadioStationsList() {
   const { theme } = useTheme();
   const { playStream, state: playerState } = usePlayer();
+  const recording = useLiveRecordingStatus();
   const { dispatch } = useNavigation();
   const { columns, rows: termRows } = useTerminalSize();
   const builtins = getBuiltinStations();
@@ -366,6 +369,16 @@ export default function RadioStationsList() {
   });
   useKeyBinding(["c"], cycleCountry);
   useKeyBinding(["f"], toggleFavoriteSelected);
+  useKeyBinding(isSearching ? [] : resolveKeybinding("RECORD_STREAM"), () => {
+    const row = listRows[effectiveSelectedIndex];
+    const station =
+      row?.kind === "station"
+        ? row.station
+        : playerState.playbackMode === "stream"
+          ? playerState.currentStation
+          : null;
+    void toggleStationRecording(station).then(setStatus);
+  });
 
   const ITEMS_PER_PAGE = Math.max(5, termRows - 16);
   const startIdx = Math.max(
@@ -403,7 +416,7 @@ export default function RadioStationsList() {
         <Text color={theme.colors.dim}> • </Text>
         <Text color={theme.colors.dim}>
           [Enter] Play • [/] Search • [c] Country • [f] Fav • [r] Random •
-          [Esc/q] Back
+          [Ctrl+Shift+R] Record • [Esc/q] Back
         </Text>
       </Box>
 
@@ -412,6 +425,9 @@ export default function RadioStationsList() {
           <Text color={theme.colors.secondary}>
             Now streaming: {truncate(currentLabel, Math.floor(columns * 0.5))}
           </Text>
+          {recording.active ? (
+            <Text color={theme.colors.accent}> · ⏺ REC</Text>
+          ) : null}
         </Box>
       ) : null}
 

@@ -186,6 +186,12 @@ The extension comes from the actual stream (e.g. `.mp3` for radio, `.m4a`/`.opus
 
 **Default:** `<configDir>/recordings`
 
+### recordingMaxMinutes
+
+Stop a recording after this many minutes when it starts without `ymc record --duration`. `0` means unlimited. Settings cycle `0 / 15 / 30 / 60 / 120`.
+
+**Default:** `0`
+
 ## Config Directory Structure
 
 ```

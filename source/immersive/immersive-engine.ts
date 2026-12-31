@@ -6,6 +6,7 @@ import {
 } from "../services/album-art/album-art.service.ts";
 import { getConfigService } from "../services/config/config.service.ts";
 import { getLiveRecordingService } from "../services/recording/live-recording.service.ts";
+import { toggleStationRecording } from "../services/recording/recording-toggle.ts";
 import {
   findMaterializedPlaylist,
   listDefinitions,
@@ -1214,6 +1215,17 @@ export class ImmersiveEngine {
       return;
     }
 
+    if (action === "record") {
+      const station = getSelectedStation(this.radioOverlay);
+      try {
+        this.radioOverlay.status = await toggleStationRecording(station);
+      } catch (error) {
+        this.radioOverlay.status =
+          error instanceof Error ? error.message : "Recording failed";
+      }
+      return;
+    }
+
     if (action === "random") {
       const station = await runRadioOverlayRandom(this.radioOverlay);
       if (!station) {
@@ -2086,9 +2098,9 @@ function renderControls(
   } else if (settingsOverlay.active) {
     controls = "[↑↓] Navigate   [Enter] Cycle   [Esc] Close";
   } else if (radioOverlay.active) {
-    controls = "[↑↓] Select   [Enter] Play   [Esc] Close";
+    controls = "[↑↓] Select   [Enter] Play   [Ctrl+R] Record   [Esc] Close";
   } else if (liveStreamsOverlay.active) {
-    controls = "[↑↓] Select   [Enter] Play   [Esc] Close";
+    controls = "[↑↓] Select   [Enter] Play   [Ctrl+R] Record   [Esc] Close";
   } else if (moodRadioOverlay.active) {
     controls = "[↑↓] Select   [Enter] Play Radio   [Esc] Close";
   } else if (playerState) {

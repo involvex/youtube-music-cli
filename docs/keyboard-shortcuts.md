@@ -26,7 +26,7 @@ These work from any screen.
 | `Esc`          | Go back / Close menu                     |
 | `Shift+I`      | Open Radio Streams                       |
 | `Shift+V`      | Open Live Streams                        |
-| `Ctrl+Shift+R` | Record / stop recording (in Live Streams) |
+| `Ctrl+Shift+R` | Record / stop recording (Live Streams and Radio) |
 | `l`            | Open lyrics view                         |
 | `Ctrl+R`       | Refresh network status                   |
 

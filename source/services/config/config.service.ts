@@ -21,7 +21,9 @@ import { BUILTIN_THEMES, DEFAULT_THEME } from "../../config/themes.config.ts";
 import type { Config } from "../../types/config.types.ts";
 import {
   DEFAULT_DOWNLOAD_FORMAT,
+  DEFAULT_RECORDING_MAX_MINUTES,
   normalizeDownloadFormat,
+  normalizeRecordingMaxMinutes,
 } from "../../types/config.types.ts";
 import type { Theme } from "../../types/theme.types.ts";
 // Configuration management service
@@ -77,6 +79,7 @@ class ConfigService {
       downloadFormat: DEFAULT_DOWNLOAD_FORMAT,
       recordingsEnabled: true,
       recordingDirectory: path.join(CONFIG_DIR, "recordings"),
+      recordingMaxMinutes: DEFAULT_RECORDING_MAX_MINUTES,
       preferLocalPlayback: true,
       showNetworkStatus: true,
       showAlbumArt: true,
@@ -105,6 +108,9 @@ class ConfigService {
   /** Persisted configs predate FLAC/OGG; unknown values fall back to `mp3`. */
   private withValidDownloadFormat(config: Config): Config {
     config.downloadFormat = normalizeDownloadFormat(config.downloadFormat);
+    config.recordingMaxMinutes = normalizeRecordingMaxMinutes(
+      config.recordingMaxMinutes,
+    );
     return config;
   }
 

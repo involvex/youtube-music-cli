@@ -350,6 +350,9 @@ test("radio overlay selects and plays a station", () => {
   }
 
   const action = handleRadioOverlayInput(overlay, "enter", stations.length);
+  expect(handleRadioOverlayInput(overlay, "Ctrl+R", stations.length)).toBe(
+    "record",
+  );
   expect(action).toBe("play");
   expect(getSelectedStation(overlay)?.id).toBe(stations.at(-1)?.id);
 });

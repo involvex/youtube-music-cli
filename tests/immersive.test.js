@@ -392,7 +392,7 @@ test(
     const overlay = createSettingsOverlayState();
     openSettingsOverlay(overlay);
     expect(overlay.active).toBe(true);
-    expect(SETTINGS_ROW_COUNT).toBe(33);
+    expect(SETTINGS_ROW_COUNT).toBe(34);
 
     expect(handleSettingsInput(overlay, "down", SETTINGS_ROW_COUNT)).toBe(
       "none",
@@ -438,7 +438,7 @@ test(
     const sleepTimer = createSleepTimerState();
     const rows = buildImmersiveSettingsRows(config);
 
-    expect(rows.length).toBe(33);
+    expect(rows.length).toBe(34);
     expect(rows[1]?.label.includes("Theme")).toBe(true);
     expect(rows[2]?.label.includes("Stream Quality")).toBe(true);
     expect(rows[20]?.label.includes("Prefer Local")).toBe(true);
@@ -448,6 +448,7 @@ test(
     expect(rows[29]?.label.includes("Cache TTL")).toBe(true);
     expect(rows[30]?.label.includes("Cache Entries")).toBe(true);
     expect(rows[32]?.label.includes("Show Album Art")).toBe(true);
+    expect(rows[33]?.label.includes("Recording Max Minutes")).toBe(true);
 
     const themeMessage = await cycleImmersiveSetting(config, 1, {
       sleepTimer,

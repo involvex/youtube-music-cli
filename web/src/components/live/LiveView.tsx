@@ -16,6 +16,10 @@ interface LiveViewProps {
   onPlayStation: (station: RadioStation) => void;
   onRequestLiveStreams: () => void;
   onSearchRadio: (query: string, countrycode?: string) => void;
+  isRecording: boolean;
+  recordingStartedAt: string | null;
+  recordingError: string | null;
+  onToggleRecording: () => void;
 }
 
 export default function LiveView({
@@ -29,10 +33,38 @@ export default function LiveView({
   onPlayStation,
   onRequestLiveStreams,
   onSearchRadio,
+  isRecording,
+  recordingStartedAt,
+  recordingError,
+  onToggleRecording,
 }: LiveViewProps) {
   const [subView, setSubView] = useState<LiveSubView>("catalog");
   const [hasSearched, setHasSearched] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const recentIds = new Set(recentStations.map(station => station.id));
+
+  useEffect(() => {
+    if (!isRecording) {
+      return;
+    }
+    const interval = setInterval(() => {
+      setNow(Date.now());
+    }, 500);
+    return () => {
+      clearInterval(interval);
+    };
+  }, [isRecording]);
+
+  const startedMs = recordingStartedAt
+    ? Date.parse(recordingStartedAt)
+    : Number.NaN;
+  const elapsedSeconds =
+    isRecording && Number.isFinite(startedMs)
+      ? Math.max(0, Math.floor((now - startedMs) / 1000))
+      : 0;
+  const elapsedLabel = `${Math.floor(elapsedSeconds / 60)}:${String(
+    elapsedSeconds % 60,
+  ).padStart(2, "0")}`;
 
   useEffect(() => {
     if (isConnected) {
@@ -89,6 +121,26 @@ export default function LiveView({
   return (
     <div className="view-panel">
       <h2>Live &amp; Radio</h2>
+      <div className="result-actions">
+        <button
+          type="button"
+          disabled={!isConnected || (!currentStation && !isRecording)}
+          onClick={onToggleRecording}
+        >
+          {isRecording ? `Stop recording (${elapsedLabel})` : "Record stream"}
+        </button>
+        {isRecording ? (
+          <span className="result-row__badge">REC {elapsedLabel}</span>
+        ) : null}
+      </div>
+      {recordingError ? (
+        <p
+          className="empty-state"
+          aria-live="polite"
+        >
+          {recordingError}
+        </p>
+      ) : null}
 
       {recentStations.length > 0 ? (
         <section aria-label="Recent stations">

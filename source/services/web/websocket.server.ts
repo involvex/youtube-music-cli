@@ -8,6 +8,7 @@ import {
 import { WebSocket, WebSocketServer } from "ws";
 
 import type { PlayerAction } from "../../types/player.types.ts";
+import type { RadioStation } from "../../types/radio-station.types.ts";
 import type {
   ClientMessage,
   ServerMessage,
@@ -43,6 +44,8 @@ interface WebSocketServerOptions {
   onRadioHistoryRequest?: () => void;
   onFavoritesRequest?: () => void;
   onFavoritesToggle?: (track: Track) => void;
+  onRecordingToggle?: (station?: RadioStation) => void;
+  onRecordingStateRequest?: () => void;
 }
 
 class WebSocketServerClass {
@@ -67,6 +70,8 @@ class WebSocketServerClass {
   private onRadioHistoryRequest?: () => void;
   private onFavoritesRequest?: () => void;
   private onFavoritesToggle?: (track: Track) => void;
+  private onRecordingToggle?: (station?: RadioStation) => void;
+  private onRecordingStateRequest?: () => void;
 
   constructor() {
     this.config = {
@@ -93,6 +98,8 @@ class WebSocketServerClass {
     this.onRadioHistoryRequest = options.onRadioHistoryRequest;
     this.onFavoritesRequest = options.onFavoritesRequest;
     this.onFavoritesToggle = options.onFavoritesToggle;
+    this.onRecordingToggle = options.onRecordingToggle;
+    this.onRecordingStateRequest = options.onRecordingStateRequest;
 
     logger.info("WebSocketServer", "Starting server", {
       host: this.config.host,
@@ -317,6 +324,18 @@ class WebSocketServerClass {
       case "favorites-toggle":
         if (this.onFavoritesToggle) {
           this.onFavoritesToggle(message.track);
+        }
+        break;
+
+      case "recording-toggle":
+        if (this.onRecordingToggle) {
+          this.onRecordingToggle(message.station);
+        }
+        break;
+
+      case "recording-state-request":
+        if (this.onRecordingStateRequest) {
+          this.onRecordingStateRequest();
         }
         break;
 

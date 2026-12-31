@@ -27,7 +27,11 @@ import type {
   DownloadFormat,
   EqualizerPreset,
 } from "../../types/config.types.ts";
-import { DOWNLOAD_FORMATS } from "../../types/config.types.ts";
+import {
+  DOWNLOAD_FORMATS,
+  normalizeRecordingMaxMinutes,
+  RECORDING_MAX_MINUTES_PRESETS,
+} from "../../types/config.types.ts";
 import type { LLMProvider } from "../../types/llm.types.ts";
 import { VIEW } from "../../utils/constants.ts";
 import { ensureDownloadDirectory } from "../../utils/download-path.ts";
@@ -83,6 +87,7 @@ const SETTINGS_ITEMS = [
   "Cache Max Entries",
   "Smart Playlists Refresh On Launch",
   "Show Album Art",
+  "Recording Max Minutes",
 ] as const;
 
 export default function Settings() {
@@ -172,6 +177,9 @@ export default function Settings() {
   );
   const [cacheMaxEntries, setCacheMaxEntries] = useState(
     config.get("cacheMaxEntries") ?? 100,
+  );
+  const [recordingMaxMinutes, setRecordingMaxMinutes] = useState(
+    normalizeRecordingMaxMinutes(config.get("recordingMaxMinutes")),
   );
   const [downloadFolderFeedback, setDownloadFolderFeedback] = useState<
     string | null
@@ -335,6 +343,18 @@ export default function Settings() {
       CACHE_TTL_PRESETS[(currentIndex + 1) % CACHE_TTL_PRESETS.length] ?? 5;
     setCacheTtlMinutes(next);
     config.set("cacheTtlMinutes", next);
+  };
+
+  const cycleRecordingMaxMinutes = () => {
+    const currentIndex =
+      RECORDING_MAX_MINUTES_PRESETS.indexOf(recordingMaxMinutes);
+    const next =
+      RECORDING_MAX_MINUTES_PRESETS[
+        (currentIndex === -1 ? 0 : currentIndex + 1) %
+          RECORDING_MAX_MINUTES_PRESETS.length
+      ] ?? 0;
+    setRecordingMaxMinutes(next);
+    config.set("recordingMaxMinutes", next);
   };
 
   const cycleCacheEntries = () => {
@@ -513,6 +533,8 @@ export default function Settings() {
       toggleSmartPlaylistsRefreshOnLaunch();
     } else if (selectedIndex === 34) {
       toggleShowAlbumArt();
+    } else if (selectedIndex === 35) {
+      cycleRecordingMaxMinutes();
     }
   };
 
@@ -1209,6 +1231,22 @@ export default function Settings() {
           bold={selectedIndex === 34}
         >
           Show Album Art: {showAlbumArt ? "ON" : "OFF"}
+        </Text>
+      </Box>
+
+      {/* Recording Max Minutes */}
+      <Box paddingX={1}>
+        <Text
+          backgroundColor={
+            selectedIndex === 35 ? theme.colors.primary : undefined
+          }
+          color={
+            selectedIndex === 35 ? theme.colors.background : theme.colors.text
+          }
+          bold={selectedIndex === 35}
+        >
+          Recording Max Minutes:{" "}
+          {recordingMaxMinutes === 0 ? "Unlimited" : `${recordingMaxMinutes}m`}
         </Text>
       </Box>
 

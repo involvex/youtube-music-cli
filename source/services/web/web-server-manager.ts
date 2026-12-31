@@ -25,6 +25,8 @@ import {
   loadBrowseStations,
   loadSearchStations,
 } from "../radio-stations/radio-stations.service.ts";
+import { getLiveRecordingService } from "../recording/live-recording.service.ts";
+import { toggleStationRecording } from "../recording/recording-toggle.ts";
 import { getSearchService } from "../youtube-music/search.service.ts";
 import { getYtDlpStreamUrl } from "../youtube-music/ytdlp-stream-url.ts";
 import {
@@ -150,6 +152,8 @@ class WebServerManager {
         onRadioHistoryRequest: this.handleRadioHistoryRequest.bind(this),
         onFavoritesRequest: this.handleFavoritesRequest.bind(this),
         onFavoritesToggle: this.handleFavoritesToggle.bind(this),
+        onRecordingToggle: this.handleRecordingToggle.bind(this),
+        onRecordingStateRequest: this.broadcastRecordingState.bind(this),
       });
 
       this.isRunning = true;
@@ -677,6 +681,32 @@ class WebServerManager {
         error: error instanceof Error ? error.message : String(error),
       });
     });
+  }
+
+  private broadcastRecordingState(error?: string): void {
+    const active = getLiveRecordingService().getActiveRecording();
+    getWebStreamingService().broadcast({
+      type: "recording-state",
+      isRecording: Boolean(active),
+      startedAt: active?.startedAt ?? null,
+      name: active?.name ?? null,
+      filePath: null,
+      error,
+    });
+  }
+
+  private handleRecordingToggle(station?: RadioStation): void {
+    void toggleStationRecording(station ?? null)
+      .then(message => {
+        const failed =
+          !message.startsWith("Saved") && !message.startsWith("Recording ");
+        this.broadcastRecordingState(failed ? message : undefined);
+      })
+      .catch(error => {
+        this.broadcastRecordingState(
+          error instanceof Error ? error.message : String(error),
+        );
+      });
   }
 
   /**

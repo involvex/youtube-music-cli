@@ -441,6 +441,33 @@ test("immersive live overlay maps Ctrl+R to record and renders the REC marker", 
   expect(text).toContain("REC");
 });
 
+test("recordingMaxMinutes applies a default duration cap", async () => {
+  const { getConfigService } =
+    await import("../source/services/config/config.service.ts");
+  const config = getConfigService();
+  const previous = config.get("recordingMaxMinutes");
+  config.set("recordingMaxMinutes", 1);
+
+  const originalSetTimeout = globalThis.setTimeout;
+  let scheduledMs = null;
+  globalThis.setTimeout = (fn, ms) => {
+    scheduledMs = ms;
+    return originalSetTimeout(fn, 60_000);
+  };
+
+  try {
+    const directory = tmpDir();
+    const { service, processes } = await makeService({ directory });
+    await service.start(streamUrl);
+    expect(scheduledMs).toBe(60_000);
+    processes[0].exit(0);
+    await service.getLastRecording()?.done;
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+    config.set("recordingMaxMinutes", previous ?? 0);
+  }
+});
+
 test("completions and keybindings expose the record command", async () => {
   const { COMMANDS, generateCompletion } =
     await import("../source/services/completions/completions.service.ts");

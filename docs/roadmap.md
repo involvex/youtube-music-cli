@@ -108,7 +108,7 @@ How ideas in `SUGGESTIONS.md` become concrete work, and what to pick up next.
 ## Shipped (post-0.4.0)
 
 - **FLAC & OGG downloads** — `downloadFormat` accepts `flac` (lossless re-encode, embedded cover) and `ogg` (Vorbis, `METADATA_BLOCK_PICTURE` cover) alongside `mp3`/`m4a`; default stays `mp3`. Settings (Ink + immersive) cycle all four, queued jobs snapshot their format, and the downloads index / local playback resolve any downloaded format. FLAC does not raise the lossy YouTube Music source quality — see `docs/configuration.md`.
-- **Live stream recording** — Record live catalog streams, radio URLs, and YouTube live/watch URLs to file via yt-dlp (`ymc record <id|url> [--duration N] [--output-dir path]`, Ink Live Streams `Ctrl+Shift+R`, immersive `Ctrl+R`) with a `⏺ REC` indicator; files land in `recordingDirectory` (default `recordings/`) as `{name} [{tag}] {timestamp}.{ext}`. Stopping sends SIGINT so yt-dlp finalizes the file, escalating to SIGTERM/SIGKILL; cancel discards partials. Track downloads and the download queue are untouched.
+- **Live stream recording** — Record live catalog streams, radio URLs, and YouTube live/watch URLs to file via yt-dlp (`ymc record <id|url> [--duration N] [--output-dir path]`, Ink Live Streams and Radio `Ctrl+Shift+R`, immersive `Ctrl+R`, web Live record button) with a `⏺ REC` indicator; files land in `recordingDirectory` (default `recordings/`) as `{name} [{tag}] {timestamp}.{ext}`. Optional `recordingMaxMinutes` cap (0 = unlimited) applies when `--duration` is omitted. Stopping sends SIGINT so yt-dlp finalizes the file, escalating to SIGTERM/SIGKILL; cancel discards partials. Track downloads and the download queue are untouched.
 
 ## Active focus (next)
 
