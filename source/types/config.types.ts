@@ -88,6 +88,13 @@ export interface Config {
   downloadsEnabled?: boolean;
   downloadDirectory?: string;
   downloadFormat?: DownloadFormat;
+  /** Record live streams via yt-dlp (`ymc record`); default true. */
+  recordingsEnabled?: boolean;
+  /**
+   * Folder for live recordings. Defaults to `<configDir>/recordings`, or
+   * `<downloadDirectory>/recordings` when unset but a download folder is set.
+   */
+  recordingDirectory?: string;
   /** Prefer on-disk downloads over YouTube when a local file exists (default true). */
   preferLocalPlayback?: boolean;
   /**

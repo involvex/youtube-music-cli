@@ -75,6 +75,8 @@ class ConfigService {
       downloadsEnabled: false,
       downloadDirectory: path.join(CONFIG_DIR, "downloads"),
       downloadFormat: DEFAULT_DOWNLOAD_FORMAT,
+      recordingsEnabled: true,
+      recordingDirectory: path.join(CONFIG_DIR, "recordings"),
       preferLocalPlayback: true,
       showNetworkStatus: true,
       showAlbumArt: true,

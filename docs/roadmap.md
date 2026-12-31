@@ -108,15 +108,15 @@ How ideas in `SUGGESTIONS.md` become concrete work, and what to pick up next.
 ## Shipped (post-0.4.0)
 
 - **FLAC & OGG downloads** — `downloadFormat` accepts `flac` (lossless re-encode, embedded cover) and `ogg` (Vorbis, `METADATA_BLOCK_PICTURE` cover) alongside `mp3`/`m4a`; default stays `mp3`. Settings (Ink + immersive) cycle all four, queued jobs snapshot their format, and the downloads index / local playback resolve any downloaded format. FLAC does not raise the lossy YouTube Music source quality — see `docs/configuration.md`.
+- **Live stream recording** — Record live catalog streams, radio URLs, and YouTube live/watch URLs to file via yt-dlp (`ymc record <id|url> [--duration N] [--output-dir path]`, Ink Live Streams `Ctrl+Shift+R`, immersive `Ctrl+R`) with a `⏺ REC` indicator; files land in `recordingDirectory` (default `recordings/`) as `{name} [{tag}] {timestamp}.{ext}`. Stopping sends SIGINT so yt-dlp finalizes the file, escalating to SIGTERM/SIGKILL; cancel discards partials. Track downloads and the download queue are untouched.
 
 ## Active focus (next)
 
 Prioritized by ship value (revenue, retention, scripting)—not perfection. See `SUGGESTIONS.md` for the full backlog.
 
-1. **Recording** — Live stream recording via yt-dlp
-2. **Distribution** — AUR / Nix flake (community packaging; binaries already on Releases)
-3. **Integrations** — MCP server mode, tmux status line, Windows SMTC artwork overlay (media keys already ship)
-4. **1.0.0 gate** — Documented install/support matrix + stability pass (not a feature dump)
+1. **Distribution** — AUR / Nix flake (community packaging; binaries already on Releases)
+2. **Integrations** — MCP server mode, tmux status line, Windows SMTC artwork overlay (media keys already ship)
+3. **1.0.0 gate** — Documented install/support matrix + stability pass (not a feature dump)
 
 ## Toward 1.0.0
 

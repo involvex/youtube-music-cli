@@ -126,6 +126,7 @@ export const KEYBINDINGS = {
   TOGGLE_RADIO: ["shift+x"],
   RADIO_STREAMS: ["shift+i"],
   LIVE_STREAMS: ["shift+v"],
+  RECORD_STREAM: ["ctrl+shift+r"],
   MOOD_RADIO: ["shift+t"],
   OFFLINE_QUEUE: ["shift+o"],
   DOWNLOADS_VIEW: ["ctrl+shift+d"],
