@@ -27,6 +27,7 @@ import type {
   DownloadFormat,
   EqualizerPreset,
 } from "../../types/config.types.ts";
+import { DOWNLOAD_FORMATS } from "../../types/config.types.ts";
 import type { LLMProvider } from "../../types/llm.types.ts";
 import { VIEW } from "../../utils/constants.ts";
 import { ensureDownloadDirectory } from "../../utils/download-path.ts";
@@ -34,7 +35,6 @@ import { formatTime } from "../../utils/format.ts";
 import { resolveKeybinding } from "../../utils/keybinding-resolver.ts";
 
 const QUALITIES: Array<"low" | "medium" | "high"> = ["low", "medium", "high"];
-const DOWNLOAD_FORMATS: DownloadFormat[] = ["mp3", "m4a"];
 const CROSSFADE_PRESETS = [0, 1, 2, 3, 5];
 const EQUALIZER_PRESETS: EqualizerPreset[] = [
   "flat",

@@ -155,12 +155,18 @@ Downloaded files are organized as:
 
 Output format for downloads.
 
-| Value | Description         |
-| ----- | ------------------- |
-| `mp3` | MP3 with ID3 tags   |
-| `m4a` | AAC/M4A tagged file |
+| Value  | Description                                                   |
+| ------ | ------------------------------------------------------------- |
+| `mp3`  | MP3 (libmp3lame VBR) with ID3 tags and embedded cover         |
+| `m4a`  | AAC/M4A (192 kbps) with MP4 tags and embedded cover           |
+| `flac` | FLAC (lossless) with Vorbis comments and embedded cover       |
+| `ogg`  | Ogg Vorbis (`-q:a 6`) with Vorbis comments and embedded cover |
 
-**Default:** `mp3`
+**Default:** `mp3` — unchanged, so existing `mp3`/`m4a` configurations keep working as-is. Cycle the format in Settings (`,` key), in the immersive settings overlay, or edit `config.json` directly.
+
+> **Note on FLAC quality:** FLAC is a lossless container/codec, but the audio still originates from the lossy YouTube Music stream (Opus/AAC). Encoding to FLAC avoids _additional_ lossy compression and preserves the delivered stream bit-for-bit, but it does **not** increase the source quality or bitrate beyond what YouTube Music provided — expect larger files, not better-than-source audio.
+
+For `ogg`, the cover is embedded as a `METADATA_BLOCK_PICTURE` Vorbis comment instead of an attached-picture stream, because ffmpeg's Ogg muxer rejects video streams. FLAC files embed the cover as a regular attached picture.
 
 ## Config Directory Structure
 

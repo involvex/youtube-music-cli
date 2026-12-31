@@ -5,7 +5,30 @@ import type { WebServerConfig } from "./web.types.ts";
 import type { Playlist } from "./youtube-music.types.ts";
 
 export type RepeatMode = "off" | "all" | "one";
-export type DownloadFormat = "mp3" | "m4a";
+export type DownloadFormat = "mp3" | "m4a" | "flac" | "ogg";
+
+/** Canonical cycle order for download-format settings (Settings, immersive, CLI). */
+export const DOWNLOAD_FORMATS: readonly DownloadFormat[] = [
+  "mp3",
+  "m4a",
+  "flac",
+  "ogg",
+];
+
+/** Formats predating FLAC/OGG support stay the default: existing configs unchanged. */
+export const DEFAULT_DOWNLOAD_FORMAT: DownloadFormat = "mp3";
+
+export function isDownloadFormat(value: unknown): value is DownloadFormat {
+  return (
+    typeof value === "string" &&
+    (DOWNLOAD_FORMATS as readonly string[]).includes(value)
+  );
+}
+
+/** Coerce an untrusted/persisted value to a download format (fallback `mp3`). */
+export function normalizeDownloadFormat(value: unknown): DownloadFormat {
+  return isDownloadFormat(value) ? value : DEFAULT_DOWNLOAD_FORMAT;
+}
 export type EqualizerPreset =
   "flat" | "bass_boost" | "vocal" | "bright" | "warm";
 export type CookiesFromBrowser = "chrome" | "firefox" | "edge" | "brave";

@@ -105,11 +105,15 @@ How ideas in `SUGGESTIONS.md` become concrete work, and what to pick up next.
 - **`ymc download --stdin`** — Headless downloads from stdin (video ids, YouTube URLs, saved playlist ids; `#` comments ignored)
 - **Radio Recents** — Station history in immersive radio overlay and the web Live view; plays from Ink, immersive, and web record `radio-station-history.json`
 
+## Shipped (post-0.4.0)
+
+- **FLAC & OGG downloads** — `downloadFormat` accepts `flac` (lossless re-encode, embedded cover) and `ogg` (Vorbis, `METADATA_BLOCK_PICTURE` cover) alongside `mp3`/`m4a`; default stays `mp3`. Settings (Ink + immersive) cycle all four, queued jobs snapshot their format, and the downloads index / local playback resolve any downloaded format. FLAC does not raise the lossy YouTube Music source quality — see `docs/configuration.md`.
+
 ## Active focus (next)
 
 Prioritized by ship value (revenue, retention, scripting)—not perfection. See `SUGGESTIONS.md` for the full backlog.
 
-1. **Format & recording** — FLAC/OGG download formats; live stream recording via yt-dlp
+1. **Recording** — Live stream recording via yt-dlp
 2. **Distribution** — AUR / Nix flake (community packaging; binaries already on Releases)
 3. **Integrations** — MCP server mode, tmux status line, Windows SMTC artwork overlay (media keys already ship)
 4. **1.0.0 gate** — Documented install/support matrix + stability pass (not a feature dump)

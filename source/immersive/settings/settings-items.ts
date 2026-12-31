@@ -18,10 +18,8 @@ import {
   type SleepTimerFadeOptions,
   type SleepTimerPreset,
 } from "../../services/sleep-timer/sleep-timer.service.ts";
-import type {
-  DownloadFormat,
-  EqualizerPreset,
-} from "../../types/config.types.ts";
+import type { EqualizerPreset } from "../../types/config.types.ts";
+import { DOWNLOAD_FORMATS } from "../../types/config.types.ts";
 import type { LLMProvider } from "../../types/llm.types.ts";
 import { ensureDownloadDirectory } from "../../utils/download-path.ts";
 import { formatTime } from "../../utils/format.ts";
@@ -32,7 +30,6 @@ type ConfigService = ReturnType<typeof getConfigService>;
 export const IMMERSIVE_SETTINGS_COUNT = 33;
 
 const QUALITIES: Array<"low" | "medium" | "high"> = ["low", "medium", "high"];
-const DOWNLOAD_FORMATS: DownloadFormat[] = ["mp3", "m4a"];
 const CROSSFADE_PRESETS = [0, 1, 2, 3, 5];
 const VOLUME_FADE_PRESETS = [0, 1, 2, 3, 5];
 const CACHE_TTL_PRESETS = [1, 5, 10, 15, 30];

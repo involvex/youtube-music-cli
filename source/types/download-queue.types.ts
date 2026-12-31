@@ -1,3 +1,4 @@
+import type { DownloadFormat } from "./config.types.ts";
 import type { Track } from "./youtube-music.types.ts";
 
 export type DownloadJobStatus =
@@ -15,6 +16,8 @@ export type DownloadJob = {
   id: string;
   name: string;
   tracks: Track[];
+  /** Format snapshot from enqueue time; absent on jobs queued before FLAC/OGG. */
+  format?: DownloadFormat;
   status: DownloadJobStatus;
   createdAt: string;
   updatedAt: string;
