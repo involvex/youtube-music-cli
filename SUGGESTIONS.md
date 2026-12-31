@@ -229,7 +229,7 @@ This document tracks potential features, enhancements, and improvements for yout
 - Implemented **mpv IPC Hardening** - Play generation, stale promise invalidation, pipe validation, reconnect on drop
 - Implemented **Config Resilience** - Atomic writes with temp file + rename + retry; backup rotation (5 max)
 - Implemented **Invidious Health** - Persisted instance health with success/failure counts, latency tracking, 24h discovery TTL
-- Planned **Auto-Update Mechanism** - Built-in self-update command (youtube-music-cli update)
+- Implemented **Auto-Update Mechanism** - Built-in self-update command (`youtube-music-cli update`)
 
 ### Medium Priority
 
@@ -272,7 +272,7 @@ This document tracks potential features, enhancements, and improvements for yout
 - Implemented **Format Options** - MP3, M4A, FLAC, and OGG (Vorbis) supported via `downloadFormat` (default `mp3`); OPUS not implemented
 - Implemented **Download Resume** - yt-dlp `--continue` keeps partial `.source` files across cancel/failure; stream URL and mpv fallbacks restart from scratch
 - Implemented **`ymc download`** - Headless download of a video id, YouTube URL, or saved local playlist id
-- Planned **Live Stream Recording** - Record live streams and radio stations to file via the yt-dlp pipeline
+- Implemented **Live Stream Recording** - Record live streams and radio stations to file via the yt-dlp pipeline (`ymc record`, Shift+D while streaming)
 
 ### Low Priority
 

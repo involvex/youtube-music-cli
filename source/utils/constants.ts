@@ -184,6 +184,7 @@ export const KEYBINDINGS = {
   CREATE_MIX: ["m"],
   DELETE_PLAYLIST: ["D"],
   DOWNLOAD: ["shift+d"],
+  RECORD: ["shift+d"],
 } as const;
 
 // Default volume

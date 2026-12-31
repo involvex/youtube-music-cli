@@ -2,8 +2,10 @@ import process from "node:process";
 
 import { getAuthService } from "../services/auth/auth.service.ts";
 import { getConfigService } from "../services/config/config.service.ts";
+import { setCurrentStreamStation } from "../services/download/current-stream.ts";
 import { getDownloadQueueService } from "../services/download/download-queue.service.ts";
 import { getDownloadService } from "../services/download/download.service.ts";
+import { toggleCurrentStreamRecording } from "../services/download/recording-toggle.ts";
 import { getFavoritesManager } from "../services/favorites/favorites.service.ts";
 import { recordListeningHistoryPlay } from "../services/history/history.service.ts";
 import { logger } from "../services/logger/logger.service.ts";
@@ -488,6 +490,8 @@ export async function startImmersiveApp(
     if (nextTracks.length === 0) {
       return;
     }
+    await getDownloadService().stopRecordingIfSourceChanged(null);
+    setCurrentStreamStation(null);
     setQueue(state, nextTracks, startIndex);
     radioPhaseNotified = false;
     state.isPlaying = true;
@@ -500,6 +504,8 @@ export async function startImmersiveApp(
   };
 
   const playRadioStream = async (station: RadioStation): Promise<void> => {
+    await getDownloadService().stopRecordingIfSourceChanged(station.id);
+    setCurrentStreamStation(station);
     recordRadioStationPlay(station);
     getWebServerManager().refreshRadioHistory();
     state.playbackMode = "stream";
@@ -1009,6 +1015,7 @@ export async function startImmersiveApp(
     if (autoplayRetryTimer) {
       clearTimeout(autoplayRetryTimer);
     }
+    getDownloadService().stopRecordingSync("exit");
     playerService.stop();
   });
 
@@ -1179,6 +1186,15 @@ export async function startImmersiveApp(
     },
     onPlayRadioStation: async (station: RadioStation) => {
       await playRadioStream(station);
+    },
+    onToggleRecording: async () => {
+      const station =
+        state.playbackMode === "stream" ? state.currentStation : null;
+      const message = await toggleCurrentStreamRecording(station);
+      if (config.get("notifications") ?? false) {
+        showTrackChangeToast("Recording", message);
+      }
+      return message;
     },
     onPlayDiscoveryRadio: async () => {
       const radioService = getRadioService();

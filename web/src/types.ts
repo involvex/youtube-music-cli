@@ -145,7 +145,8 @@ export interface ServerMessage {
     | "live-streams-list"
     | "radio-search-results"
     | "radio-history-list"
-    | "favorites-list";
+    | "favorites-list"
+    | "recording-state";
   state?: Partial<PlayerState>;
   event?: string;
   data?: unknown;
@@ -154,6 +155,11 @@ export interface ServerMessage {
   config?: Partial<Config>;
   stations?: RadioStation[];
   tracks?: Track[];
+  isRecording?: boolean;
+  startedAt?: number | null;
+  title?: string | null;
+  sourceId?: string | null;
+  outputPath?: string | null;
 }
 
 export interface ClientMessage {
@@ -166,7 +172,9 @@ export interface ClientMessage {
     | "radio-search-request"
     | "radio-history-request"
     | "favorites-request"
-    | "favorites-toggle";
+    | "favorites-toggle"
+    | "recording-toggle"
+    | "recording-state-request";
   action?: PlayerAction;
   token?: string;
   query?: string;

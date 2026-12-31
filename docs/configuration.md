@@ -151,6 +151,14 @@ Downloaded files are organized as:
 
 **Default:** `<configDir>/downloads`
 
+### recordingMaxMinutes
+
+Stop a live/radio recording after this many minutes. `0` means unlimited (manual stop). Settings cycle `0 / 15 / 30 / 60 / 120`.
+
+**Default:** `0`
+
+Recordings are written under `<downloadDirectory>/Recordings/` with a timestamp in the filename. Enable Downloads and set a download folder first.
+
 ### downloadFormat
 
 Output format for downloads.

@@ -224,7 +224,8 @@ export function handleRadioOverlayInput(
   | "random"
   | "load-browse"
   | "cycle-country"
-  | "toggle-favorite" {
+  | "toggle-favorite"
+  | "record" {
   if (state.phase === "search") {
     if (key === "escape") {
       state.phase = "list";
@@ -297,6 +298,10 @@ export function handleRadioOverlayInput(
 
   if (key === "enter") {
     return "play";
+  }
+
+  if (key === "Shift+D") {
+    return "record";
   }
 
   return "none";

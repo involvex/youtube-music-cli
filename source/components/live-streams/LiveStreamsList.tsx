@@ -4,8 +4,10 @@ import { useCallback, useMemo, useState } from "react";
 import { useKeyBinding } from "../../hooks/useKeyboard.ts";
 import { useNavigation } from "../../hooks/useNavigation.ts";
 import { usePlayer } from "../../hooks/usePlayer.ts";
+import { useRecordingStatus } from "../../hooks/useRecordingStatus.ts";
 import { useTerminalSize } from "../../hooks/useTerminalSize.ts";
 import { useTheme } from "../../hooks/useTheme.ts";
+import { toggleCurrentStreamRecording } from "../../services/download/recording-toggle.ts";
 import {
   getLiveStreams,
   toRadioStation,
@@ -20,6 +22,8 @@ export default function LiveStreamsList() {
   const { columns, rows: termRows } = useTerminalSize();
   const streams = useMemo(() => getLiveStreams(), []);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [status, setStatus] = useState<string | null>(null);
+  const recording = useRecordingStatus();
 
   const navigateUp = useCallback(() => {
     setSelectedIndex(prev => (prev > 0 ? prev - 1 : streams.length - 1));
@@ -41,10 +45,17 @@ export default function LiveStreamsList() {
     dispatch({ category: "GO_BACK" });
   }, [dispatch]);
 
+  const toggleRecording = useCallback(() => {
+    const station =
+      playerState.playbackMode === "stream" ? playerState.currentStation : null;
+    void toggleCurrentStreamRecording(station).then(setStatus);
+  }, [playerState.currentStation, playerState.playbackMode]);
+
   useKeyBinding(resolveKeybinding("UP"), navigateUp);
   useKeyBinding(resolveKeybinding("DOWN"), navigateDown);
   useKeyBinding(resolveKeybinding("SELECT"), playSelected);
   useKeyBinding(resolveKeybinding("BACK"), goBack);
+  useKeyBinding(resolveKeybinding("RECORD"), toggleRecording);
 
   const maxVisible = Math.max(5, termRows - 14);
   const start = Math.max(
@@ -70,6 +81,9 @@ export default function LiveStreamsList() {
           Live Streams ({streams.length})
         </Text>
         <Text color={theme.colors.dim}> · yt-dlp / mpv · Enter play</Text>
+        {recording.isRecording ? (
+          <Text color={theme.colors.accent}> · REC</Text>
+        ) : null}
       </Box>
 
       {streams.length === 0 ? (
@@ -117,9 +131,14 @@ export default function LiveStreamsList() {
 
       <Box marginTop={1}>
         <Text color={theme.colors.dim}>
-          [↑↓] Select · [Enter] Play · [Esc] Back
+          [↑↓] Select · [Enter] Play · [Shift+D] Record · [Esc] Back
         </Text>
       </Box>
+      {status ? (
+        <Box marginTop={1}>
+          <Text color={theme.colors.secondary}>{status}</Text>
+        </Box>
+      ) : null}
     </Box>
   );
 }

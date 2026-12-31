@@ -75,6 +75,9 @@ test("live streams overlay open/close and selection", () => {
   const play = handleLiveStreamsOverlayInput(state, "enter");
   expect(play).toBe("play");
 
+  const record = handleLiveStreamsOverlayInput(state, "Shift+D");
+  expect(record).toBe("record");
+
   closeLiveStreamsOverlay(state);
   expect(state.active).toBe(false);
   expect(state.selectedIndex).toBe(0);

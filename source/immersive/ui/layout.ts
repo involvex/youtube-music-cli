@@ -127,9 +127,12 @@ export function buildModeStatusLine(state: {
   currentStation?: { name: string } | null;
   explicitQueueLength?: number;
   queueIndex?: number;
+  isRecording?: boolean;
 }): string {
   if (state.playbackMode === "stream" && state.currentStation) {
-    return `LIVE · ${state.currentStation.name}`;
+    return state.isRecording
+      ? `LIVE · ${state.currentStation.name} · REC`
+      : `LIVE · ${state.currentStation.name}`;
   }
 
   const shuffle = state.shuffle ? "ON" : "OFF";

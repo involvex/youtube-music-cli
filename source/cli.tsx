@@ -82,6 +82,7 @@ const cli = meow(
 	  $ youtube-music-cli sync <playlist-id|ytm-url|list-index>
 	  $ youtube-music-cli download <track-id|youtube-url|playlist-id>
 	  $ youtube-music-cli download --stdin        Download targets from stdin (one per line)
+	  $ youtube-music-cli record <url|video-id>   Record a live/radio stream (Ctrl+C to stop)
 	  $ youtube-music-cli suggestions
 	  $ youtube-music-cli radio <track-id>
 	  $ youtube-music-cli discover
@@ -118,6 +119,10 @@ const cli = meow(
 	  $ youtube-music-cli download <track-id|youtube-url>  Download a track (format from Settings: mp3/m4a/flac/ogg)
 	  $ youtube-music-cli download <playlist-id>           Download a saved local playlist
 	  $ youtube-music-cli download --stdin                 Download targets from stdin (one per line)
+
+	🎙️  Record Commands
+	  $ youtube-music-cli record <url|video-id>            Record a live stream or radio URL
+	  $ youtube-music-cli record <url> --max-minutes 30    Stop automatically after N minutes
 
 	📋 Logs Commands
 	  $ youtube-music-cli logs                    Show recent debug logs
@@ -185,6 +190,7 @@ const cli = meow(
 	  --on-conflict        Sync push conflict strategy: abort (default), remote, local
 	  --verbose, -V        Enable verbose logging output
 	  --stdin              Read play/download targets from stdin
+	  --max-minutes        Stop a recording after N minutes (0 = unlimited)
 	  --help, -h           Show this help
 
 	🐚 Shell Completions
@@ -202,6 +208,7 @@ const cli = meow(
 	  $ youtube-music-cli import spotify "https://open.spotify.com/playlist/..."
 	  $ youtube-music-cli download dQw4w9WgXcQ
 	  $ youtube-music-cli download --stdin < tracks.txt
+	  $ youtube-music-cli record "https://www.youtube.com/watch?v=Jq4bXit1Ees"
 	  $ youtube-music-cli --web --port 3000
 	  $ youtube-music-cli completions powershell | Out-String | Invoke-Expression
 `,
@@ -270,6 +277,9 @@ const cli = meow(
       stdin: {
         type: "boolean",
         default: false,
+      },
+      maxMinutes: {
+        type: "number",
       },
       // Logs command flags
       open: {
@@ -695,6 +705,95 @@ Built-in ids:
 
   console.error(`Unknown smart-playlist subcommand: ${subcommand}`);
   process.exit(1);
+}
+
+// Handle record command (headless — never boots the TUI)
+if (command === "record") {
+  const targetInput = args.join(" ").trim();
+  if (!targetInput || targetInput === "help") {
+    console.log(`youtube-music-cli record
+
+Usage:
+  ymc record <url|video-id>              Record a live stream or radio URL
+  ymc record <url> --max-minutes 30      Stop automatically after N minutes
+
+Notes:
+  - Requires Downloads enabled and a download directory in Settings
+  - Output format comes from Settings (downloadFormat: mp3, m4a, flac, ogg)
+  - Files land in <downloadDirectory>/Recordings with a timestamp in the name
+  - Press Ctrl+C to stop; --max-minutes 0 (default) records until you stop
+  - A configured recordingMaxMinutes cap applies when --max-minutes is omitted
+
+Examples:
+  ymc record "https://www.youtube.com/watch?v=Jq4bXit1Ees"
+  ymc record Jq4bXit1Ees --max-minutes 15
+`);
+    process.exit(0);
+  }
+
+  try {
+    const { getDownloadService } =
+      await import("./services/download/download.service.ts");
+    const { recordingTargetFromUrl } =
+      await import("./services/download/recording-toggle.ts");
+    const downloadService = getDownloadService();
+    const config = downloadService.getConfig();
+
+    if (!config.enabled) {
+      console.error(
+        "Downloads are disabled. Enable Download Feature in Settings, then retry.",
+      );
+      process.exit(1);
+    }
+
+    if (!config.directory) {
+      console.error(
+        "No download directory configured. Set Download Directory in Settings.",
+      );
+      process.exit(1);
+    }
+
+    const maxMinutesFlag = cli.flags.maxMinutes;
+    const maxMinutes =
+      typeof maxMinutesFlag === "number" && Number.isFinite(maxMinutesFlag)
+        ? maxMinutesFlag
+        : undefined;
+    const target = recordingTargetFromUrl(targetInput);
+    console.log(`Recording "${target.title}" from ${target.url}...`);
+    console.log(
+      maxMinutes && maxMinutes > 0
+        ? `Press Ctrl+C to stop (auto-stop after ${maxMinutes} min).`
+        : "Press Ctrl+C to stop.",
+    );
+
+    await downloadService.startRecording(target, { maxMinutes });
+    const recordingDone = downloadService.waitForRecordingEnd();
+
+    const onSigint = (): void => {
+      console.log("\nStopping recording...");
+      void downloadService.stopRecording("user");
+    };
+    process.on("SIGINT", onSigint);
+
+    try {
+      const result = await recordingDone;
+      if (result?.outputPath) {
+        console.log(`\n✓ Saved ${result.outputPath}`);
+        process.exit(0);
+      }
+      console.error(
+        `\n✗ Recording failed: ${result?.error ?? "no audio was captured"}`,
+      );
+      process.exit(1);
+    } finally {
+      process.off("SIGINT", onSigint);
+    }
+  } catch (error) {
+    console.error(
+      `\n✗ Recording failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    process.exit(1);
+  }
 }
 
 // Handle download command (headless — never boots the TUI)

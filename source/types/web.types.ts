@@ -18,7 +18,8 @@ export type ServerMessage =
   | LiveStreamsListMessage
   | RadioSearchResultsMessage
   | RadioHistoryListMessage
-  | FavoritesListMessage;
+  | FavoritesListMessage
+  | RecordingStateMessage;
 
 /** Player state update message */
 export interface StateUpdateMessage {
@@ -102,6 +103,17 @@ export interface FavoritesListMessage {
   tracks: Track[];
 }
 
+/** Live/radio recording status */
+export interface RecordingStateMessage {
+  type: "recording-state";
+  isRecording: boolean;
+  startedAt: number | null;
+  title: string | null;
+  sourceId: string | null;
+  outputPath: string | null;
+  error?: string;
+}
+
 /** WebSocket client message types */
 export type ClientMessage =
   | CommandMessage
@@ -113,7 +125,9 @@ export type ClientMessage =
   | RadioSearchRequestMessage
   | RadioHistoryRequestMessage
   | FavoritesRequestMessage
-  | FavoritesToggleMessage;
+  | FavoritesToggleMessage
+  | RecordingToggleMessage
+  | RecordingStateRequestMessage;
 
 /** Command message from client */
 export interface CommandMessage {
@@ -174,6 +188,16 @@ export interface FavoritesRequestMessage {
 export interface FavoritesToggleMessage {
   type: "favorites-toggle";
   track: Track;
+}
+
+/** Start or stop recording the current live/radio stream */
+export interface RecordingToggleMessage {
+  type: "recording-toggle";
+}
+
+/** Request the current recording status */
+export interface RecordingStateRequestMessage {
+  type: "recording-state-request";
 }
 
 /** Configuration interface */

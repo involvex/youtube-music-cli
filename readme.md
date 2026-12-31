@@ -49,7 +49,7 @@ Your support helps keep this project alive and improving!
 
 ## Roadmap
 
-Visit [`SUGGESTIONS.md`](SUGGESTIONS.md) for the backlog and [`docs/roadmap.md`](docs/roadmap.md) for current focus. Latest stable is **0.3.20**. Current builds add TUI/immersive seek (`Shift+←/→`), Windows media keys, `ymc queue import` and named snapshots, album art, immersive lyrics (`y`), session position resume, `ymc download --stdin`, and radio station Recents in immersive and web. Next up: FLAC/OGG download formats and live stream recording.
+Visit [`SUGGESTIONS.md`](SUGGESTIONS.md) for the backlog and [`docs/roadmap.md`](docs/roadmap.md) for current focus. Latest stable is **0.3.20**. Current builds add TUI/immersive seek (`Shift+←/→`), Windows media keys, `ymc queue import` and named snapshots, album art, immersive lyrics (`y`), session position resume, `ymc download --stdin`, radio station Recents in immersive and web, FLAC/OGG download formats, and live/radio recording (`ymc record`, `Shift+D` while streaming). Next up: AUR/Nix packaging.
 
 ## What's new in 0.1.0
 
@@ -236,6 +236,10 @@ ymc sync list
 
 # Download tracks from stdin (one id, URL, or playlist id per line)
 ymc download --stdin < tracks.txt
+
+# Record a live stream or radio URL (Ctrl+C to stop)
+ymc record "https://www.youtube.com/watch?v=Jq4bXit1Ees"
+ymc record Jq4bXit1Ees --max-minutes 15
 
 # Export, import, and snapshot the persisted queue
 ymc queue export json queue.json

@@ -5,6 +5,7 @@ import {
   loadAlbumArt,
 } from "../services/album-art/album-art.service.ts";
 import { getConfigService } from "../services/config/config.service.ts";
+import { getDownloadService } from "../services/download/download.service.ts";
 import {
   findMaterializedPlaylist,
   listDefinitions,
@@ -224,6 +225,7 @@ export interface ImmersiveOptions {
   }>;
   onPlayAccountPlaylist?: (playlistId: string) => Promise<void>;
   onPlayRadioStation?: (station: RadioStation) => Promise<void>;
+  onToggleRecording?: () => Promise<string>;
   onPlayMoodRadio?: (moodId: string) => Promise<string | null>;
   onPlayDiscoveryRadio?: () => Promise<string | null>;
   onToggleShuffle?: () => void;
@@ -664,6 +666,9 @@ export class ImmersiveEngine {
         break;
       case "r":
         this.options.onToggleRepeat?.();
+        break;
+      case "Shift+D":
+        void this.options.onToggleRecording?.();
         break;
       case "Ctrl+,":
       case ",":
@@ -1229,6 +1234,17 @@ export class ImmersiveEngine {
       return;
     }
 
+    if (action === "record") {
+      try {
+        this.radioOverlay.status =
+          (await this.options.onToggleRecording?.()) ?? "Recording unavailable";
+      } catch (error) {
+        this.radioOverlay.status =
+          error instanceof Error ? error.message : "Recording failed";
+      }
+      return;
+    }
+
     if (action !== "play") {
       return;
     }
@@ -1252,6 +1268,17 @@ export class ImmersiveEngine {
     const action = handleLiveStreamsOverlayInput(this.liveStreamsOverlay, key);
 
     if (action === "close") {
+      return;
+    }
+
+    if (action === "record") {
+      try {
+        this.liveStreamsOverlay.status =
+          (await this.options.onToggleRecording?.()) ?? "Recording unavailable";
+      } catch (error) {
+        this.liveStreamsOverlay.status =
+          error instanceof Error ? error.message : "Recording failed";
+      }
       return;
     }
 
@@ -2047,13 +2074,16 @@ function renderControls(
   } else if (settingsOverlay.active) {
     controls = "[↑↓] Navigate   [Enter] Cycle   [Esc] Close";
   } else if (radioOverlay.active) {
-    controls = "[↑↓] Select   [Enter] Play   [Esc] Close";
+    controls = "[↑↓] Select   [Enter] Play   [Shift+D] Record   [Esc] Close";
   } else if (liveStreamsOverlay.active) {
-    controls = "[↑↓] Select   [Enter] Play   [Esc] Close";
+    controls = "[↑↓] Select   [Enter] Play   [Shift+D] Record   [Esc] Close";
   } else if (moodRadioOverlay.active) {
     controls = "[↑↓] Select   [Enter] Play Radio   [Esc] Close";
   } else if (playerState) {
-    modeLine = buildModeStatusLine(playerState);
+    modeLine = buildModeStatusLine({
+      ...playerState,
+      isRecording: getDownloadService().isRecording(),
+    });
     controls = buildPlayerShortcutLine(width - 4);
   } else {
     controls = buildPlayerShortcutLine(width - 4);

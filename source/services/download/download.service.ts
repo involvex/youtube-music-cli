@@ -1,22 +1,33 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
+  statSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
 
 import type { DownloadFormat } from "../../types/config.types.ts";
-import { normalizeDownloadFormat } from "../../types/config.types.ts";
+import {
+  normalizeDownloadFormat,
+  normalizeRecordingMaxMinutes,
+} from "../../types/config.types.ts";
 import type {
   Playlist,
   SearchResult,
   Track,
 } from "../../types/youtube-music.types.ts";
-import { ensureDownloadDirectory } from "../../utils/download-path.ts";
 import {
+  ensureDownloadDirectory,
+  formatRecordingTimestamp,
+} from "../../utils/download-path.ts";
+import {
+  extractYoutubeVideoId,
+  getRecordingDestinationPath,
   getTrackDestinationPath,
   upsertDownloadsIndexEntry,
 } from "../../utils/local-track.ts";
@@ -54,6 +65,35 @@ export type DownloadTracksOptions = {
   signal?: AbortSignal;
   /** Per-batch format override (download queue snapshot); config otherwise. */
   format?: DownloadFormat;
+};
+
+export type RecordingStopReason =
+  "user" | "cap" | "track-change" | "exit" | "error";
+
+export type RecordingTarget = {
+  url: string;
+  title: string;
+  id: string;
+};
+
+export type RecordingStatus = {
+  isRecording: boolean;
+  startedAt: number | null;
+  title: string | null;
+  sourceId: string | null;
+  url: string | null;
+  outputPath: string | null;
+  maxMinutes: number;
+};
+
+export type RecordingResult = {
+  outputPath: string | null;
+  stoppedBy: RecordingStopReason;
+  error?: string;
+};
+
+export type StartRecordingOptions = {
+  maxMinutes?: number;
 };
 
 export class DownloadCancelledError extends Error {
@@ -284,6 +324,17 @@ class DownloadService {
   private ffmpegAvailable = false;
   private activeController: AbortController | null = null;
   private activeChild: ChildProcess | null = null;
+  private recordingController: AbortController | null = null;
+  private recordingChild: ChildProcess | null = null;
+  private recordingPromise: Promise<RecordingResult> | null = null;
+  private recordingCapTimer: ReturnType<typeof setTimeout> | null = null;
+  private recordingStopReason: RecordingStopReason = "user";
+  private recordingStartedAt: number | null = null;
+  private recordingTitle: string | null = null;
+  private recordingSourceId: string | null = null;
+  private recordingUrl: string | null = null;
+  private recordingOutputPath: string | null = null;
+  private recordingMaxMinutes = 0;
   private readonly config = getConfigService();
   private readonly musicService = getMusicService();
 
@@ -313,6 +364,160 @@ class DownloadService {
       this.activeChild = null;
     }
     return true;
+  }
+
+  isRecording(): boolean {
+    return this.recordingController !== null;
+  }
+
+  getRecordingStatus(): RecordingStatus {
+    return {
+      isRecording: this.isRecording(),
+      startedAt: this.recordingStartedAt,
+      title: this.recordingTitle,
+      sourceId: this.recordingSourceId,
+      url: this.recordingUrl,
+      outputPath: this.recordingOutputPath,
+      maxMinutes: this.recordingMaxMinutes,
+    };
+  }
+
+  /**
+   * Start capturing a live/radio URL. Returns once the session is marked
+   * active; capture continues until stopRecording / cap / process kill.
+   */
+  async startRecording(
+    target: RecordingTarget,
+    options: StartRecordingOptions = {},
+  ): Promise<void> {
+    if (this.recordingController) {
+      throw new Error("A recording is already in progress.");
+    }
+
+    const url = target.url.trim();
+    if (!url) {
+      throw new Error("Recording URL cannot be empty.");
+    }
+
+    const { enabled, directory, format } = this.getConfig();
+    if (!enabled) {
+      throw new Error(
+        "Downloads are disabled. Enable Download Feature in Settings, then retry.",
+      );
+    }
+    if (!directory) {
+      throw new Error(
+        "No download directory configured. Set Download Directory in Settings.",
+      );
+    }
+
+    const downloadDirectory = ensureDownloadDirectory(directory);
+    mkdirSync(path.join(downloadDirectory, "Recordings"), { recursive: true });
+
+    const timestamp = formatRecordingTimestamp();
+    const outputPath = getRecordingDestinationPath(
+      target.title,
+      target.id,
+      downloadDirectory,
+      format,
+      timestamp,
+    );
+    mkdirSync(path.dirname(outputPath), { recursive: true });
+
+    const maxMinutes = normalizeRecordingMaxMinutes(
+      options.maxMinutes ?? this.config.get("recordingMaxMinutes"),
+    );
+
+    const controller = new AbortController();
+    this.recordingController = controller;
+    this.recordingStopReason = "user";
+    this.recordingStartedAt = Date.now();
+    this.recordingTitle = target.title;
+    this.recordingSourceId = target.id;
+    this.recordingUrl = url;
+    this.recordingOutputPath = outputPath;
+    this.recordingMaxMinutes = maxMinutes;
+
+    if (maxMinutes > 0) {
+      this.recordingCapTimer = setTimeout(() => {
+        void this.stopRecording("cap");
+      }, maxMinutes * 60_000);
+    }
+
+    this.recordingPromise = this.runRecordingSession(
+      url,
+      outputPath,
+      format,
+      controller.signal,
+    );
+
+    logger.info("DownloadService", "Recording started", {
+      id: target.id,
+      title: target.title,
+      outputPath,
+      maxMinutes,
+    });
+  }
+
+  async stopRecording(
+    reason: RecordingStopReason = "user",
+  ): Promise<RecordingResult | null> {
+    if (!this.recordingController || !this.recordingPromise) {
+      return null;
+    }
+
+    this.recordingStopReason = reason;
+    this.clearRecordingCapTimer();
+    this.recordingController.abort();
+    if (this.recordingChild) {
+      killChildProcess(this.recordingChild);
+      this.recordingChild = null;
+    }
+
+    try {
+      return await this.recordingPromise;
+    } finally {
+      this.resetRecordingState();
+    }
+  }
+
+  /** Immediate kill for process-exit paths that cannot await finalize. */
+  stopRecordingSync(reason: RecordingStopReason = "exit"): void {
+    if (!this.recordingController) {
+      return;
+    }
+    this.recordingStopReason = reason;
+    this.clearRecordingCapTimer();
+    this.recordingController.abort();
+    if (this.recordingChild) {
+      killChildProcess(this.recordingChild);
+      this.recordingChild = null;
+    }
+    this.finalizeRecordingFileBestEffort();
+    this.resetRecordingState();
+  }
+
+  async stopRecordingIfSourceChanged(
+    nextSourceId: string | null,
+  ): Promise<RecordingResult | null> {
+    if (!this.isRecording()) {
+      return null;
+    }
+    if (nextSourceId && nextSourceId === this.recordingSourceId) {
+      return null;
+    }
+    return this.stopRecording("track-change");
+  }
+
+  async waitForRecordingEnd(): Promise<RecordingResult | null> {
+    if (!this.recordingPromise) {
+      return null;
+    }
+    try {
+      return await this.recordingPromise;
+    } finally {
+      this.resetRecordingState();
+    }
   }
 
   async resolveSearchTarget(result: SearchResult): Promise<DownloadTarget> {
@@ -890,6 +1095,311 @@ class DownloadService {
       throw new Error("mpv exited successfully but no output file was found");
     }
   }
+
+  private async runRecordingSession(
+    url: string,
+    outputPath: string,
+    format: DownloadFormat,
+    signal: AbortSignal,
+  ): Promise<RecordingResult> {
+    const tempSource = `${outputPath}.source`;
+    unlinkIfExists(tempSource);
+
+    try {
+      try {
+        await this.recordStreamViaYtDlp(url, tempSource, signal);
+      } catch (ytdlpError) {
+        if (isDownloadCancelledError(ytdlpError) || signal.aborted) {
+          return this.finalizeRecordingAfterCapture(
+            tempSource,
+            outputPath,
+            format,
+            url,
+          );
+        }
+        logger.warn("DownloadService", "yt-dlp recording failed, trying mpv", {
+          url,
+          error:
+            ytdlpError instanceof Error
+              ? ytdlpError.message
+              : String(ytdlpError),
+        });
+        unlinkIfExists(tempSource);
+        await this.recordStreamViaMpv(url, tempSource, signal);
+      }
+
+      return this.finalizeRecordingAfterCapture(
+        tempSource,
+        outputPath,
+        format,
+        url,
+      );
+    } catch (error) {
+      if (isDownloadCancelledError(error) || signal.aborted) {
+        return this.finalizeRecordingAfterCapture(
+          tempSource,
+          outputPath,
+          format,
+          url,
+        );
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      logger.error("DownloadService", "Recording failed", {
+        url,
+        error: message,
+      });
+      unlinkIfExists(tempSource);
+      return {
+        outputPath: null,
+        stoppedBy: "error",
+        error: message,
+      };
+    }
+  }
+
+  private async recordStreamViaYtDlp(
+    url: string,
+    outputPath: string,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const config = getConfigService();
+    const ytdlpArgs = [
+      "--no-playlist",
+      "--quiet",
+      "--no-warnings",
+      "--no-part",
+      "--js-runtimes",
+      "node",
+      "-f",
+      "bestaudio",
+      "--output",
+      outputPath.replace(/%/g, "%%"),
+    ];
+    if (/\.m3u8(\?|$)/i.test(url) || /youtube\.com|youtu\.be/i.test(url)) {
+      ytdlpArgs.splice(4, 0, "--hls-use-mpegts");
+    }
+    appendYtDlpCookieArgs(ytdlpArgs, {
+      cookiesFile: config.get("cookiesFile"),
+      cookiesFromBrowser: config.get("cookiesFromBrowser"),
+    });
+    ytdlpArgs.push(url);
+    await this.runRecordingProcess("yt-dlp", ytdlpArgs, signal);
+  }
+
+  private async recordStreamViaMpv(
+    url: string,
+    outputPath: string,
+    signal: AbortSignal,
+  ): Promise<void> {
+    await this.runRecordingProcess(
+      "mpv",
+      [
+        url,
+        "--no-video",
+        "--ao=null",
+        "--ytdl=yes",
+        "--really-quiet",
+        `--stream-record=${outputPath}`,
+      ],
+      signal,
+    );
+  }
+
+  private async runRecordingProcess(
+    command: string,
+    args: string[],
+    signal?: AbortSignal,
+  ): Promise<{ stdout: string; stderr: string }> {
+    if (signal?.aborted) {
+      throw new DownloadCancelledError();
+    }
+
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(new DownloadCancelledError());
+        return;
+      }
+
+      const child = spawn(command, args, { windowsHide: true });
+      this.recordingChild = child;
+      let stderr = "";
+      let stdout = "";
+
+      const onAbort = (): void => {
+        killChildProcess(child);
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+
+      child.stderr?.on("data", chunk => {
+        stderr += String(chunk);
+      });
+      child.stdout?.on("data", chunk => {
+        stdout += String(chunk);
+      });
+      child.on("error", error => {
+        signal?.removeEventListener("abort", onAbort);
+        if (this.recordingChild === child) {
+          this.recordingChild = null;
+        }
+        reject(error);
+      });
+      child.on("exit", code => {
+        signal?.removeEventListener("abort", onAbort);
+        if (this.recordingChild === child) {
+          this.recordingChild = null;
+        }
+
+        if (signal?.aborted) {
+          reject(new DownloadCancelledError());
+          return;
+        }
+
+        if (code === 0) {
+          resolve({ stdout, stderr });
+          return;
+        }
+
+        reject(
+          new Error(
+            (stderr || stdout).trim() || `${command} exited with code ${code}`,
+          ),
+        );
+      });
+    });
+  }
+
+  private async finalizeRecordingAfterCapture(
+    tempSource: string,
+    outputPath: string,
+    format: DownloadFormat,
+    url: string,
+  ): Promise<RecordingResult> {
+    const stoppedBy = this.recordingStopReason;
+    const captured = this.resolveCapturedSourcePath(tempSource);
+    if (!captured) {
+      unlinkIfExists(tempSource);
+      unlinkIfExists(`${tempSource}.part`);
+      return {
+        outputPath: null,
+        stoppedBy: stoppedBy === "user" ? "error" : stoppedBy,
+        error: "Recording produced no audio.",
+      };
+    }
+
+    try {
+      await this.convertRecordingFile(captured, outputPath, format);
+      unlinkIfExists(tempSource);
+    } catch (error) {
+      logger.warn(
+        "DownloadService",
+        "Recording convert failed, keeping captured source",
+        {
+          error: error instanceof Error ? error.message : String(error),
+        },
+      );
+      try {
+        renameSync(captured, outputPath);
+      } catch {
+        copyFileSync(captured, outputPath);
+        unlinkIfExists(captured);
+      }
+    }
+    unlinkIfExists(tempSource);
+    unlinkIfExists(`${tempSource}.part`);
+
+    const videoId = extractYoutubeVideoId(url);
+    if (videoId && existsSync(outputPath)) {
+      upsertDownloadsIndexEntry(videoId, outputPath, format);
+    }
+
+    logger.info("DownloadService", "Recording saved", {
+      outputPath,
+      stoppedBy,
+    });
+    return { outputPath, stoppedBy };
+  }
+
+  private async convertRecordingFile(
+    sourcePath: string,
+    destinationPath: string,
+    format: DownloadFormat,
+  ): Promise<void> {
+    await this.ensureFfmpeg();
+    const title = this.recordingTitle ?? "Recording";
+    const args = buildFfmpegConvertArgs({
+      format,
+      sourcePath,
+      destinationPath,
+      metadataArgs: [
+        "-metadata",
+        `title=${title}`,
+        "-metadata",
+        "artist=Live Recording",
+        "-metadata",
+        "album=Recordings",
+      ],
+    });
+    await this.runRecordingProcess("ffmpeg", args);
+  }
+
+  private resolveCapturedSourcePath(tempSource: string): string | null {
+    const candidates = [tempSource, `${tempSource}.part`];
+    for (const candidate of candidates) {
+      if (this.recordingFileHasBytes(candidate)) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  private recordingFileHasBytes(filePath: string): boolean {
+    if (!existsSync(filePath)) {
+      return false;
+    }
+    try {
+      return statSync(filePath).size > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  private finalizeRecordingFileBestEffort(): void {
+    const outputPath = this.recordingOutputPath;
+    if (!outputPath) {
+      return;
+    }
+    const tempSource = `${outputPath}.source`;
+    const captured = this.resolveCapturedSourcePath(tempSource);
+    if (existsSync(outputPath) || !captured) {
+      return;
+    }
+    try {
+      renameSync(captured, outputPath);
+    } catch {
+      // Best-effort on process exit
+    }
+  }
+
+  private clearRecordingCapTimer(): void {
+    if (this.recordingCapTimer) {
+      clearTimeout(this.recordingCapTimer);
+      this.recordingCapTimer = null;
+    }
+  }
+
+  private resetRecordingState(): void {
+    this.clearRecordingCapTimer();
+    this.recordingController = null;
+    this.recordingChild = null;
+    this.recordingPromise = null;
+    this.recordingStartedAt = null;
+    this.recordingTitle = null;
+    this.recordingSourceId = null;
+    this.recordingUrl = null;
+    this.recordingOutputPath = null;
+    this.recordingMaxMinutes = 0;
+    this.recordingStopReason = "user";
+  }
 }
 
 let downloadServiceInstance: DownloadService | null = null;
@@ -904,6 +1414,9 @@ export function getDownloadService(): DownloadService {
 export function resetDownloadServiceForTests(): void {
   if (downloadServiceInstance?.isDownloading()) {
     downloadServiceInstance.cancel();
+  }
+  if (downloadServiceInstance?.isRecording()) {
+    downloadServiceInstance.stopRecordingSync("exit");
   }
   downloadServiceInstance = null;
 }

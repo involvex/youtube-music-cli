@@ -52,7 +52,7 @@ export function getSelectedLiveStation(
 export function handleLiveStreamsOverlayInput(
   state: LiveStreamsOverlayState,
   key: string,
-): "none" | "close" | "play" {
+): "none" | "close" | "play" | "record" {
   if (key === "escape" || key === "q") {
     closeLiveStreamsOverlay(state);
     return "close";
@@ -75,6 +75,10 @@ export function handleLiveStreamsOverlayInput(
 
   if (key === "enter") {
     return "play";
+  }
+
+  if (key === "Shift+D") {
+    return "record";
   }
 
   return "none";

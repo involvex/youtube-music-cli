@@ -8,6 +8,12 @@ import type {
 import type { Track } from "../../types/youtube-music.types.ts";
 import { resolveTrackPlayUrl } from "../../utils/local-track.ts";
 import { getConfigService } from "../config/config.service.ts";
+import {
+  getCurrentStreamStation,
+  setCurrentStreamStation,
+} from "../download/current-stream.ts";
+import { getDownloadService } from "../download/download.service.ts";
+import { toggleCurrentStreamRecording } from "../download/recording-toggle.ts";
 import { getFavoritesManager } from "../favorites/favorites.service.ts";
 import { getImportService } from "../import/import.service.ts";
 import {
@@ -150,6 +156,8 @@ class WebServerManager {
         onRadioHistoryRequest: this.handleRadioHistoryRequest.bind(this),
         onFavoritesRequest: this.handleFavoritesRequest.bind(this),
         onFavoritesToggle: this.handleFavoritesToggle.bind(this),
+        onRecordingToggle: this.handleRecordingToggle.bind(this),
+        onRecordingStateRequest: this.broadcastRecordingState.bind(this),
       });
 
       this.isRunning = true;
@@ -248,6 +256,8 @@ class WebServerManager {
     switch (action.category) {
       case "PLAY": {
         if (action.track) {
+          void getDownloadService().stopRecordingIfSourceChanged(null);
+          setCurrentStreamStation(null);
           this.internalState.currentTrack = action.track;
           this.internalState.isPlaying = true;
           this.internalState.progress = 0;
@@ -266,6 +276,8 @@ class WebServerManager {
         void playerService.resume();
         break;
       case "STOP":
+        void getDownloadService().stopRecordingIfSourceChanged(null);
+        setCurrentStreamStation(null);
         this.internalState.isPlaying = false;
         this.internalState.progress = 0;
         this.internalState.currentTrack = null;
@@ -277,6 +289,8 @@ class WebServerManager {
       case "PLAY_STREAM": {
         if (action.station) {
           const station = action.station;
+          void getDownloadService().stopRecordingIfSourceChanged(station.id);
+          setCurrentStreamStation(station);
           recordRadioStationPlay(station);
           this.broadcastRadioHistory();
           this.internalState.playbackMode = "stream";
@@ -568,6 +582,35 @@ class WebServerManager {
     }
   }
 
+  private broadcastRecordingState(error?: string): void {
+    const status = getDownloadService().getRecordingStatus();
+    getWebStreamingService().broadcast({
+      type: "recording-state",
+      isRecording: status.isRecording,
+      startedAt: status.startedAt,
+      title: status.title,
+      sourceId: status.sourceId,
+      outputPath: status.outputPath,
+      error,
+    });
+  }
+
+  private handleRecordingToggle(): void {
+    void toggleCurrentStreamRecording(getCurrentStreamStation())
+      .then(message => {
+        this.broadcastRecordingState(
+          message.startsWith("Saved") || message.startsWith("Recording ")
+            ? undefined
+            : message,
+        );
+      })
+      .catch(error => {
+        this.broadcastRecordingState(
+          error instanceof Error ? error.message : String(error),
+        );
+      });
+  }
+
   /**
    * Handle live streams list request from web client
    */
@@ -785,6 +828,7 @@ class WebServerManager {
     const shutdownOnSignal = (signal: NodeJS.Signals) => {
       void shutdown().finally(() => {
         // Stop mpv before exiting so it is not orphaned (sync for Windows)
+        getDownloadService().stopRecordingSync("exit");
         getPlayerService().stop({ sync: true });
         process.exit(signal === "SIGINT" ? 130 : 143);
       });
