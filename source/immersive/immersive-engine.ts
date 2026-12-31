@@ -5,6 +5,7 @@ import {
   loadAlbumArt,
 } from "../services/album-art/album-art.service.ts";
 import { getConfigService } from "../services/config/config.service.ts";
+import { getLiveRecordingService } from "../services/recording/live-recording.service.ts";
 import {
   findMaterializedPlaylist,
   listDefinitions,
@@ -94,6 +95,7 @@ import {
   closeLiveStreamsOverlay,
   createLiveStreamsOverlayState,
   getSelectedLiveStation,
+  getSelectedLiveStream,
   handleLiveStreamsOverlayInput,
   type LiveStreamsOverlayState,
   openLiveStreamsOverlay,
@@ -1255,6 +1257,11 @@ export class ImmersiveEngine {
       return;
     }
 
+    if (action === "record") {
+      await this.toggleLiveRecording();
+      return;
+    }
+
     if (action !== "play") {
       return;
     }
@@ -1271,6 +1278,38 @@ export class ImmersiveEngine {
     } catch (error) {
       this.liveStreamsOverlay.status =
         error instanceof Error ? error.message : "Failed to play stream";
+    }
+  }
+
+  private async toggleLiveRecording(): Promise<void> {
+    const recordingService = getLiveRecordingService();
+    try {
+      if (recordingService.isRecording()) {
+        const result = await recordingService.stop();
+        this.liveStreamsOverlay.recordingStreamId = null;
+        this.liveStreamsOverlay.status = result?.filePath
+          ? `Saved recording: ${result.filePath}`
+          : result?.status === "error"
+            ? (result.error ?? "Recording failed.")
+            : "Recording stopped.";
+        return;
+      }
+
+      const entry = getSelectedLiveStream(this.liveStreamsOverlay);
+      if (!entry) {
+        return;
+      }
+      await recordingService.start({
+        name: entry.name,
+        url: entry.url,
+        sourceTag: entry.id,
+      });
+      this.liveStreamsOverlay.recordingStreamId = entry.id;
+      this.liveStreamsOverlay.status = `⏺ Recording ${entry.name} (Ctrl+R stops)`;
+    } catch (error) {
+      this.liveStreamsOverlay.recordingStreamId = null;
+      this.liveStreamsOverlay.status =
+        error instanceof Error ? error.message : "Failed to record stream";
     }
   }
 

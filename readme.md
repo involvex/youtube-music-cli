@@ -33,6 +33,7 @@ A powerful Terminal User Interface (TUI) music player for YouTube Music
 - 🌐 **Web Companion** - Browser UI with synced playback controls (`--web`); included in every production build
 - 🔗 **Playlist Sync** - Pull YouTube Music playlists with `ymc sync`, push local membership edits with `ymc sync push`; search and list saved playlists
 - 💾 **Downloads** - Queue tracks/playlists/artists with `Shift+D` (manager: `Ctrl+Shift+D`) or `ymc download` / `ymc download --stdin` (yt-dlp resume)
+- ⏺️ **Live Stream Recording** - Record live streams/radios via yt-dlp with `ymc record <id|url> [--duration N]`, `Ctrl+Shift+R` in Live Streams, or immersive `Ctrl+R`; graceful stop/finalize, files in `recordings/`
 - 📊 **Listening Stats** - Press `o` for totals, top tracks/artists/genres, radio & live tune-ins, streaks; share with `S` / `E` or `ymc stats --share`; open an HTML year-in-review with `ymc recap`
 - 🏷️ **Metadata Tagging** - Auto-tag title/artist/album with optional cover art
 - ⚡️ **Shell Completions** - `ymc completions <bash|zsh|powershell|fish>` emits scripts you can source or save so the CLI (also available as `ymc`) tab-completes subcommands and flags
@@ -49,7 +50,7 @@ Your support helps keep this project alive and improving!
 
 ## Roadmap
 
-Visit [`SUGGESTIONS.md`](SUGGESTIONS.md) for the backlog and [`docs/roadmap.md`](docs/roadmap.md) for current focus. Latest stable is **0.3.20**. Current builds add TUI/immersive seek (`Shift+←/→`), Windows media keys, `ymc queue import` and named snapshots, album art, immersive lyrics (`y`), session position resume, `ymc download --stdin`, and radio station Recents in immersive and web. Next up: FLAC/OGG download formats and live stream recording.
+Visit [`SUGGESTIONS.md`](SUGGESTIONS.md) for the backlog and [`docs/roadmap.md`](docs/roadmap.md) for current focus. Latest stable is **0.3.20**. Current builds add TUI/immersive seek (`Shift+←/→`), Windows media keys, `ymc queue import` and named snapshots, album art, immersive lyrics (`y`), session position resume, `ymc download --stdin`, and radio station Recents in immersive and web. Live stream recording (`ymc record`) ships in current builds.
 
 ## What's new in 0.1.0
 
@@ -236,6 +237,10 @@ ymc sync list
 
 # Download tracks from stdin (one id, URL, or playlist id per line)
 ymc download --stdin < tracks.txt
+
+# Record a live stream (built-in id, radio/HLS URL, or YouTube live URL)
+ymc record list
+ymc record soma-groove --duration 300   # Ctrl+C stops + saves anytime
 
 # Export, import, and snapshot the persisted queue
 ymc queue export json queue.json
@@ -515,7 +520,9 @@ Config is stored in `~/.youtube-music-cli/config.json`:
   "streamQuality": "high",
   "downloadsEnabled": false,
   "downloadDirectory": "D:/Music/youtube-music-cli",
-  "downloadFormat": "mp3"
+  "downloadFormat": "mp3",
+  "recordingsEnabled": true,
+  "recordingDirectory": "D:/Music/youtube-music-cli/recordings"
 }
 ```
 
@@ -538,6 +545,11 @@ Config is stored in `~/.youtube-music-cli/config.json`:
   - `<downloadDirectory>/<artist>/<album>/<title> [<videoId>].mp3` (or `.m4a`)
 - MP3/M4A files are tagged with metadata (`title`, `artist`, `album`) and include cover art when available.
 - When a track is available on disk, playback prefers the local file (`preferLocalPlayback`, default `true`; Settings toggle). An index is kept at `~/.youtube-music-cli/downloads-index.json`. Legacy title-only filenames are still detected.
+
+### Live Stream Recording
+
+- Record a built-in live stream, radio/HLS URL, or YouTube live/watch URL headless with `ymc record <id|url> [--duration <seconds>] [--output-dir <path>]` (Ctrl+C stop + save, twice to discard), in the Ink Live Streams view with `Ctrl+Shift+R`, or in immersive mode with `Ctrl+R`. A `⏺ REC` indicator with elapsed time shows while recording.
+- Recordings are saved by yt-dlp to `recordingDirectory` (default `~/.youtube-music-cli/recordings`) as `{name} [{tag}] {timestamp}.{ext}`; the extension matches the stream. Stopping gracefully finalizes the file (`.part` leftovers are salvaged), while cancel discards the capture. Track downloads and the download queue are not affected.
 
 ### mpv Extra Args
 

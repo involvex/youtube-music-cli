@@ -12,6 +12,7 @@ const ARROW_CODES: Record<string, string> = {
 const CTRL_LETTER_CODES: Record<string, string> = {
   "\x01": "Ctrl+A",
   "\x0c": "Ctrl+L",
+  "\x12": "Ctrl+R",
 };
 
 const CTRL_COMMA_CSI = /^\x1b\[44;5(?:;[123])?u$/;

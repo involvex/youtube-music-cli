@@ -6,6 +6,7 @@ export const COMMANDS = [
   "playlist",
   "sync",
   "download",
+  "record",
   "suggestions",
   "radio",
   "discover",
@@ -73,6 +74,8 @@ const FLAGS = [
   "--name",
   "--on-conflict",
   "--stdin",
+  "--duration",
+  "--output-dir",
   "--help",
   "--version",
   "--open",
@@ -158,6 +161,9 @@ _ymc_completions() {
             return ;;
         download)
             COMPREPLY=($(compgen -W "--stdin" -- "$cur"))
+            return ;;
+        record)
+            COMPREPLY=($(compgen -W "list --duration --output-dir --name" -- "$cur"))
             return ;;
         play)
             COMPREPLY=($(compgen -W "--stdin" -- "$cur"))
@@ -303,6 +309,16 @@ ${commandEntries}
             local -a download_opts
             download_opts=('--stdin[Download targets from stdin]')
             _describe 'download options' download_opts
+            return ;;
+        record)
+            local -a record_opts
+            record_opts=(
+                'list:List built-in live streams'
+                '--duration[Record approx. N seconds then stop]:seconds:'
+                '--output-dir[Override recordings folder]:path:_files'
+                '--name[Override recording file name]:name:'
+            )
+            _describe 'record options' record_opts
             return ;;
         play)
             local -a play_opts
@@ -453,6 +469,12 @@ $ymcCompleterBlock = {
                 ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
             return
         }
+        'record' {
+            $recordFlags = @('list', '--duration', '--output-dir', '--name')
+            $recordFlags | Where-Object { $_ -like "$wordToComplete*" } |
+                ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
+            return
+        }
         'play' {
             $playFlags = @('--stdin')
             $playFlags | Where-Object { $_ -like "$wordToComplete*" } |
@@ -544,6 +566,9 @@ function generateFishCompletion(): string {
   const stdinCompletions = [
     `complete -c ymc -n '__fish_seen_subcommand_from download' -l stdin -d 'Download targets from stdin'`,
     `complete -c ymc -n '__fish_seen_subcommand_from play' -l stdin -d 'Play video IDs or URLs from stdin'`,
+    `complete -c ymc -n '__fish_seen_subcommand_from record' -f -a 'list'`,
+    `complete -c ymc -n '__fish_seen_subcommand_from record' -l duration -d 'Record approx. N seconds then stop' -r`,
+    `complete -c ymc -n '__fish_seen_subcommand_from record' -l output-dir -d 'Override recordings folder' -r -F`,
   ].join("\n");
 
   return `# youtube-music-cli fish completion
@@ -625,6 +650,7 @@ function getCommandDescription(cmd: string): string {
     playlist: "Play a playlist by ID",
     sync: "Pull or push YouTube Music playlist membership",
     download: "Download a track or saved playlist",
+    record: "Record a live stream via yt-dlp",
     suggestions: "Show music suggestions",
     radio: "Play a radio station by ID",
     discover: "Start a history-seeded Discovery Queue",

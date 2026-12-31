@@ -272,7 +272,7 @@ This document tracks potential features, enhancements, and improvements for yout
 - Implemented **Format Options** - MP3, M4A, FLAC, and OGG (Vorbis) supported via `downloadFormat` (default `mp3`); OPUS not implemented
 - Implemented **Download Resume** - yt-dlp `--continue` keeps partial `.source` files across cancel/failure; stream URL and mpv fallbacks restart from scratch
 - Implemented **`ymc download`** - Headless download of a video id, YouTube URL, or saved local playlist id
-- Planned **Live Stream Recording** - Record live streams and radio stations to file via the yt-dlp pipeline
+- Implemented **Live Stream Recording** - Record live streams and radio stations to file via yt-dlp (`ymc record`, Ink `Ctrl+Shift+R`, immersive `Ctrl+R`) into `recordings/` with graceful stop/finalize and cancel cleanup
 
 ### Low Priority
 
@@ -380,3 +380,4 @@ Want to work on any of these? Check our [Contributing Guide](CONTRIBUTING.md) an
 - **[Stable] Download manager UI** - Persisted multi-job queue + Ink manager (`Ctrl+Shift+D`); Shift+D enqueues jobs.
 - **[Stable] Session reliability + playlist pull diffs** - Background OAuth token refresh while the app is open; `ymc sync` reports added/removed/unchanged.
 - **[Stable] Playlist Sync (two-way)** - `ymc sync push` with baseline membership diffs and `--on-conflict abort|remote|local`.
+- **[Stable] Live stream recording** - `ymc record` / Ink / immersive recording of live streams via yt-dlp to `recordings/`, with graceful SIGINT finalize and cancel cleanup.

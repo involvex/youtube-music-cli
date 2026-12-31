@@ -168,6 +168,24 @@ Output format for downloads.
 
 For `ogg`, the cover is embedded as a `METADATA_BLOCK_PICTURE` Vorbis comment instead of an attached-picture stream, because ffmpeg's Ogg muxer rejects video streams. FLAC files embed the cover as a regular attached picture.
 
+### recordingsEnabled
+
+Enable or disable live stream recording (`ymc record`, Ink `Ctrl+Shift+R` in Live Streams, immersive `Ctrl+R`).
+
+**Default:** `true`
+
+### recordingDirectory
+
+Folder where live recordings are saved.
+
+Recordings are named:
+
+`<recordingDirectory>/{name} [{tag}] {YYYY-MM-DD_HHmmss}.{ext}`
+
+The extension comes from the actual stream (e.g. `.mp3` for radio, `.m4a`/`.opus` for YouTube) as resolved by yt-dlp. When `recordingDirectory` is unset, recordings go to `<downloadDirectory>/recordings` (or `<configDir>/recordings` when no download folder is set either). `ymc record --output-dir <path>` overrides this per invocation. Recordings are independent of track downloads and the download queue.
+
+**Default:** `<configDir>/recordings`
+
 ## Config Directory Structure
 
 ```
@@ -176,6 +194,7 @@ For `ogg`, the cover is embedded as a `METADATA_BLOCK_PICTURE` Vorbis comment in
 ├── favorites.json        # Favorite tracks collection
 ├── playlists.json        # Synced YouTube Music playlists
 ├── downloads/            # Default download folder
+├── recordings/           # Default live recordings folder
 ├── plugins/              # Installed plugins
 │   ├── adblock/
 │   └── lyrics/

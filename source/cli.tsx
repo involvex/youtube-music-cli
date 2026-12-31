@@ -24,6 +24,7 @@ import { getPlayerService } from "./services/player/player.service.ts";
 import { getPluginInstallerService } from "./services/plugin/plugin-installer.service.ts";
 import { getPluginRegistryService } from "./services/plugin/plugin-registry.service.ts";
 import { getPluginUpdaterService } from "./services/plugin/plugin-updater.service.ts";
+import { getLiveRecordingService } from "./services/recording/live-recording.service.ts";
 import {
   findPlaylistById,
   findPlaylistsByName,
@@ -82,6 +83,7 @@ const cli = meow(
 	  $ youtube-music-cli sync <playlist-id|ytm-url|list-index>
 	  $ youtube-music-cli download <track-id|youtube-url|playlist-id>
 	  $ youtube-music-cli download --stdin        Download targets from stdin (one per line)
+	  $ youtube-music-cli record <stream-id|url>  Record a live stream via yt-dlp
 	  $ youtube-music-cli suggestions
 	  $ youtube-music-cli radio <track-id>
 	  $ youtube-music-cli discover
@@ -118,6 +120,12 @@ const cli = meow(
 	  $ youtube-music-cli download <track-id|youtube-url>  Download a track (format from Settings: mp3/m4a/flac/ogg)
 	  $ youtube-music-cli download <playlist-id>           Download a saved local playlist
 	  $ youtube-music-cli download --stdin                 Download targets from stdin (one per line)
+
+	⏺️  Record Commands
+	  $ youtube-music-cli record list                      List built-in live streams
+	  $ youtube-music-cli record <stream-id|url>           Record until Ctrl+C (stop + save)
+	  $ youtube-music-cli record <id|url> --duration 60    Record ~60s, then stop + save
+	  $ youtube-music-cli record <id|url> --output-dir <path>  Override recordings folder
 
 	📋 Logs Commands
 	  $ youtube-music-cli logs                    Show recent debug logs
@@ -202,6 +210,7 @@ const cli = meow(
 	  $ youtube-music-cli import spotify "https://open.spotify.com/playlist/..."
 	  $ youtube-music-cli download dQw4w9WgXcQ
 	  $ youtube-music-cli download --stdin < tracks.txt
+	  $ youtube-music-cli record soma-groove --duration 300
 	  $ youtube-music-cli --web --port 3000
 	  $ youtube-music-cli completions powershell | Out-String | Invoke-Expression
 `,
@@ -270,6 +279,13 @@ const cli = meow(
       stdin: {
         type: "boolean",
         default: false,
+      },
+      // Record command flags
+      duration: {
+        type: "number",
+      },
+      outputDir: {
+        type: "string",
       },
       // Logs command flags
       open: {
@@ -695,6 +711,123 @@ Built-in ids:
 
   console.error(`Unknown smart-playlist subcommand: ${subcommand}`);
   process.exit(1);
+}
+
+// Handle record command (headless — records a live stream via yt-dlp)
+if (command === "record") {
+  const targetInput = args.join(" ").trim();
+  if (!targetInput || targetInput === "help") {
+    console.log(`youtube-music-cli record
+
+Usage:
+  ymc record list                            List built-in live stream ids
+  ymc record <stream-id|url>                 Record until Ctrl+C (stop + save)
+  ymc record <id|url> --duration <seconds>   Record approx. N seconds, then stop + save
+  ymc record <id|url> --output-dir <path>    Override the recordings folder
+  ymc record <id|url> --name "<name>"        Override the file name stem
+
+Targets:
+  - Built-in live stream id (see: ymc record list)
+  - Any http(s) stream URL (radio, HLS, direct media file)
+  - YouTube live/watch URL or bare video id
+
+Notes:
+  - Press Ctrl+C once to stop and finalize the file; twice to discard it
+  - Files land in recordingDirectory (default: ~/.youtube-music-cli/recordings)
+    as "{name} [{tag}] {timestamp}.{ext}" — track downloads are untouched
+  - Cookies for yt-dlp come from Settings (Cookies File / From Browser)
+
+Examples:
+  ymc record lofi-girl
+  ymc record soma-groove --duration 300
+  ymc record "https://www.youtube.com/@LofiGirl/live"
+`);
+    process.exit(0);
+  }
+
+  if (targetInput === "list") {
+    const { getLiveStreams } =
+      await import("./services/live-streams/live-streams.service.ts");
+    console.log("Built-in live streams:\n");
+    for (const entry of getLiveStreams()) {
+      console.log(`  ${entry.id.padEnd(16)} ${entry.name} — ${entry.url}`);
+    }
+    process.exit(0);
+  }
+
+  const durationFlag = cli.flags.duration as number | undefined;
+  const outputDirFlag = (cli.flags.outputDir as string | undefined)?.trim();
+  const nameFlag = (cli.flags.name as string | undefined)?.trim();
+  if (
+    durationFlag !== undefined &&
+    (!Number.isFinite(durationFlag) || durationFlag <= 0)
+  ) {
+    console.error(
+      `--duration must be a positive number of seconds (got: ${durationFlag}).`,
+    );
+    process.exit(1);
+  }
+
+  const recordingService = getLiveRecordingService();
+  try {
+    const session = await recordingService.start(targetInput, {
+      directory: outputDirFlag || undefined,
+      durationSeconds: durationFlag,
+      name: nameFlag || undefined,
+    });
+    console.log(`⏺ Recording "${session.name}"`);
+    console.log(`  URL: ${session.url}`);
+    console.log(`  Folder: ${session.outputDirectory}`);
+    console.log(
+      durationFlag
+        ? `  Stops automatically after ~${durationFlag}s. Ctrl+C stops sooner (file is saved).`
+        : "  Press Ctrl+C to stop and save (again to discard).",
+    );
+
+    let stopRequested = false;
+    const onStopSignal = (): void => {
+      if (!stopRequested) {
+        stopRequested = true;
+        console.log("\nStopping recording (finalizing file)...");
+        void recordingService.stop();
+      } else {
+        console.log("\nCancelling recording (discarding partial file)...");
+        void recordingService.cancel().then(() => process.exit(130));
+      }
+    };
+    process.on("SIGINT", onStopSignal);
+    process.on("SIGTERM", onStopSignal);
+
+    let result;
+    try {
+      result = await session.done;
+    } finally {
+      process.off("SIGINT", onStopSignal);
+      process.off("SIGTERM", onStopSignal);
+    }
+
+    if (result.status === "cancelled") {
+      console.log("Recording cancelled; partial file discarded.");
+      process.exit(130);
+    }
+    if (result.status === "error") {
+      console.error(`\n✗ Recording failed: ${result.error ?? "unknown error"}`);
+      if (result.filePath) {
+        console.log(`  Partial capture kept: ${result.filePath}`);
+      }
+      process.exit(1);
+    }
+    console.log(
+      `\n✓ Recording saved: ${result.filePath ?? result.outputPath}` +
+        ` (${formatBytes(result.bytes)}, ${result.durationSeconds}s)`,
+    );
+    process.exit(0);
+  } catch (error) {
+    console.error(
+      `\n✗ Recording failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    process.exit(1);
+  }
 }
 
 // Handle download command (headless — never boots the TUI)
