@@ -1,8 +1,5 @@
 import type { Config } from "../../types/config.types.ts";
-import {
-  isDownloadFormat,
-  normalizeRecordingMaxMinutes,
-} from "../../types/config.types.ts";
+import { isDownloadFormat } from "../../types/config.types.ts";
 
 /** Safe player/UI settings the web companion may change over WebSocket. */
 export const WEB_REMOTE_CONFIG_KEYS = new Set<keyof Config>([
@@ -22,7 +19,6 @@ export const WEB_REMOTE_CONFIG_KEYS = new Set<keyof Config>([
   "showNetworkStatus",
   "downloadsEnabled",
   "downloadFormat",
-  "recordingMaxMinutes",
 ]);
 
 export function filterWebRemoteConfig(
@@ -36,11 +32,6 @@ export function filterWebRemoteConfig(
     // The web client can pick any supported format (mp3/m4a/flac/ogg) but
     // must not smuggle an unknown value into the persisted config.
     if (key === "downloadFormat" && !isDownloadFormat(value)) {
-      continue;
-    }
-    if (key === "recordingMaxMinutes") {
-      (filtered as Record<string, unknown>)[key] =
-        normalizeRecordingMaxMinutes(value);
       continue;
     }
     (filtered as Record<string, unknown>)[key] = value;

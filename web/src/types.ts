@@ -156,10 +156,9 @@ export interface ServerMessage {
   stations?: RadioStation[];
   tracks?: Track[];
   isRecording?: boolean;
-  startedAt?: number | null;
-  title?: string | null;
-  sourceId?: string | null;
-  outputPath?: string | null;
+  startedAt?: string | null;
+  name?: string | null;
+  filePath?: string | null;
 }
 
 export interface ClientMessage {
@@ -182,6 +181,7 @@ export interface ClientMessage {
   config?: Partial<Config>;
   countrycode?: string;
   track?: Track;
+  station?: RadioStation;
 }
 
 export interface Config {

@@ -27,6 +27,6 @@ Download pipeline and on-disk playback index for youtube-music-cli.
 
 - Ink / immersive: Shift+D download; Shift+D again cancels; progress via `formatDownloadProgress`.
 - CLI: `ymc download <track-id|youtube-url|saved-playlist-id>` or `ymc download --stdin` (headless; Ctrl+C cancels).
-- Recording: `ymc record <url|video-id> [--max-minutes N]`; TUI/immersive/web toggle with Shift+D while a stream is playing. Output: `<downloadDirectory>/Recordings/`.
 - Settings: Prefer Local Playback ON/OFF.
 - Playing a downloaded track prefers disk when `preferLocalPlayback` is true.
+- Live recording is `LiveRecordingService` (`ymc record`, Ink/Radio `Ctrl+Shift+R`, immersive `Ctrl+R`, web Live). Not the download queue.

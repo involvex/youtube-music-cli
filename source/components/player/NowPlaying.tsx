@@ -2,8 +2,8 @@
 import { Box, Text } from "ink";
 import { useEffect, useState } from "react";
 
+import { useLiveRecordingStatus } from "../../hooks/useLiveRecordingStatus.ts";
 import { usePlayer } from "../../hooks/usePlayer.ts";
-import { useRecordingStatus } from "../../hooks/useRecordingStatus.ts";
 import { useTerminalSize } from "../../hooks/useTerminalSize.ts";
 import { useTheme } from "../../hooks/useTheme.ts";
 import { getConfigService } from "../../services/config/config.service.ts";
@@ -25,7 +25,7 @@ export default function NowPlaying() {
   const subtitlesEnabled = config.get("subtitlesEnabled") ?? false;
   const showNetworkStatus = config.get("showNetworkStatus") ?? true;
   const [sleepRemaining, setSleepRemaining] = useState<number | null>(null);
-  const recording = useRecordingStatus();
+  const recording = useLiveRecordingStatus();
 
   // Poll sleep timer remaining every second
   useEffect(() => {
@@ -85,11 +85,8 @@ export default function NowPlaying() {
           {playerState.isLoading ? (
             <Text color={theme.colors.dim}> • Loading…</Text>
           ) : null}
-          {recording.isRecording ? (
-            <Text color={theme.colors.accent}>
-              {" "}
-              • REC {formatTime(recording.elapsedSeconds)}
-            </Text>
+          {recording.active ? (
+            <Text color={theme.colors.accent}> • ⏺ REC</Text>
           ) : null}
         </Box>
       </Box>

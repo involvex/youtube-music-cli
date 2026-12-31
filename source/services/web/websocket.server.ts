@@ -8,6 +8,7 @@ import {
 import { WebSocket, WebSocketServer } from "ws";
 
 import type { PlayerAction } from "../../types/player.types.ts";
+import type { RadioStation } from "../../types/radio-station.types.ts";
 import type {
   ClientMessage,
   ServerMessage,
@@ -43,7 +44,7 @@ interface WebSocketServerOptions {
   onRadioHistoryRequest?: () => void;
   onFavoritesRequest?: () => void;
   onFavoritesToggle?: (track: Track) => void;
-  onRecordingToggle?: () => void;
+  onRecordingToggle?: (station?: RadioStation) => void;
   onRecordingStateRequest?: () => void;
 }
 
@@ -69,7 +70,7 @@ class WebSocketServerClass {
   private onRadioHistoryRequest?: () => void;
   private onFavoritesRequest?: () => void;
   private onFavoritesToggle?: (track: Track) => void;
-  private onRecordingToggle?: () => void;
+  private onRecordingToggle?: (station?: RadioStation) => void;
   private onRecordingStateRequest?: () => void;
 
   constructor() {
@@ -328,7 +329,7 @@ class WebSocketServerClass {
 
       case "recording-toggle":
         if (this.onRecordingToggle) {
-          this.onRecordingToggle();
+          this.onRecordingToggle(message.station);
         }
         break;
 

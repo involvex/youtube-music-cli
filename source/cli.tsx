@@ -24,6 +24,7 @@ import { getPlayerService } from "./services/player/player.service.ts";
 import { getPluginInstallerService } from "./services/plugin/plugin-installer.service.ts";
 import { getPluginRegistryService } from "./services/plugin/plugin-registry.service.ts";
 import { getPluginUpdaterService } from "./services/plugin/plugin-updater.service.ts";
+import { getLiveRecordingService } from "./services/recording/live-recording.service.ts";
 import {
   findPlaylistById,
   findPlaylistsByName,
@@ -82,7 +83,7 @@ const cli = meow(
 	  $ youtube-music-cli sync <playlist-id|ytm-url|list-index>
 	  $ youtube-music-cli download <track-id|youtube-url|playlist-id>
 	  $ youtube-music-cli download --stdin        Download targets from stdin (one per line)
-	  $ youtube-music-cli record <url|video-id>   Record a live/radio stream (Ctrl+C to stop)
+	  $ youtube-music-cli record <stream-id|url>  Record a live stream via yt-dlp
 	  $ youtube-music-cli suggestions
 	  $ youtube-music-cli radio <track-id>
 	  $ youtube-music-cli discover
@@ -120,9 +121,11 @@ const cli = meow(
 	  $ youtube-music-cli download <playlist-id>           Download a saved local playlist
 	  $ youtube-music-cli download --stdin                 Download targets from stdin (one per line)
 
-	🎙️  Record Commands
-	  $ youtube-music-cli record <url|video-id>            Record a live stream or radio URL
-	  $ youtube-music-cli record <url> --max-minutes 30    Stop automatically after N minutes
+	⏺️  Record Commands
+	  $ youtube-music-cli record list                      List built-in live streams
+	  $ youtube-music-cli record <stream-id|url>           Record until Ctrl+C (stop + save)
+	  $ youtube-music-cli record <id|url> --duration 60    Record ~60s, then stop + save
+	  $ youtube-music-cli record <id|url> --output-dir <path>  Override recordings folder
 
 	📋 Logs Commands
 	  $ youtube-music-cli logs                    Show recent debug logs
@@ -190,7 +193,6 @@ const cli = meow(
 	  --on-conflict        Sync push conflict strategy: abort (default), remote, local
 	  --verbose, -V        Enable verbose logging output
 	  --stdin              Read play/download targets from stdin
-	  --max-minutes        Stop a recording after N minutes (0 = unlimited)
 	  --help, -h           Show this help
 
 	🐚 Shell Completions
@@ -208,7 +210,7 @@ const cli = meow(
 	  $ youtube-music-cli import spotify "https://open.spotify.com/playlist/..."
 	  $ youtube-music-cli download dQw4w9WgXcQ
 	  $ youtube-music-cli download --stdin < tracks.txt
-	  $ youtube-music-cli record "https://www.youtube.com/watch?v=Jq4bXit1Ees"
+	  $ youtube-music-cli record soma-groove --duration 300
 	  $ youtube-music-cli --web --port 3000
 	  $ youtube-music-cli completions powershell | Out-String | Invoke-Expression
 `,
@@ -278,8 +280,12 @@ const cli = meow(
         type: "boolean",
         default: false,
       },
-      maxMinutes: {
+      // Record command flags
+      duration: {
         type: "number",
+      },
+      outputDir: {
+        type: "string",
       },
       // Logs command flags
       open: {
@@ -707,87 +713,115 @@ Built-in ids:
   process.exit(1);
 }
 
-// Handle record command (headless — never boots the TUI)
+// Handle record command (headless — records a live stream via yt-dlp)
 if (command === "record") {
   const targetInput = args.join(" ").trim();
   if (!targetInput || targetInput === "help") {
     console.log(`youtube-music-cli record
 
 Usage:
-  ymc record <url|video-id>              Record a live stream or radio URL
-  ymc record <url> --max-minutes 30      Stop automatically after N minutes
+  ymc record list                            List built-in live stream ids
+  ymc record <stream-id|url>                 Record until Ctrl+C (stop + save)
+  ymc record <id|url> --duration <seconds>   Record approx. N seconds, then stop + save
+  ymc record <id|url> --output-dir <path>    Override the recordings folder
+  ymc record <id|url> --name "<name>"        Override the file name stem
+
+Targets:
+  - Built-in live stream id (see: ymc record list)
+  - Any http(s) stream URL (radio, HLS, direct media file)
+  - YouTube live/watch URL or bare video id
 
 Notes:
-  - Requires Downloads enabled and a download directory in Settings
-  - Output format comes from Settings (downloadFormat: mp3, m4a, flac, ogg)
-  - Files land in <downloadDirectory>/Recordings with a timestamp in the name
-  - Press Ctrl+C to stop; --max-minutes 0 (default) records until you stop
-  - A configured recordingMaxMinutes cap applies when --max-minutes is omitted
+  - Press Ctrl+C once to stop and finalize the file; twice to discard it
+  - Files land in recordingDirectory (default: ~/.youtube-music-cli/recordings)
+    as "{name} [{tag}] {timestamp}.{ext}" — track downloads are untouched
+  - Cookies for yt-dlp come from Settings (Cookies File / From Browser)
 
 Examples:
-  ymc record "https://www.youtube.com/watch?v=Jq4bXit1Ees"
-  ymc record Jq4bXit1Ees --max-minutes 15
+  ymc record lofi-girl
+  ymc record soma-groove --duration 300
+  ymc record "https://www.youtube.com/@LofiGirl/live"
 `);
     process.exit(0);
   }
 
+  if (targetInput === "list") {
+    const { getLiveStreams } =
+      await import("./services/live-streams/live-streams.service.ts");
+    console.log("Built-in live streams:\n");
+    for (const entry of getLiveStreams()) {
+      console.log(`  ${entry.id.padEnd(16)} ${entry.name} — ${entry.url}`);
+    }
+    process.exit(0);
+  }
+
+  const durationFlag = cli.flags.duration as number | undefined;
+  const outputDirFlag = (cli.flags.outputDir as string | undefined)?.trim();
+  const nameFlag = (cli.flags.name as string | undefined)?.trim();
+  if (
+    durationFlag !== undefined &&
+    (!Number.isFinite(durationFlag) || durationFlag <= 0)
+  ) {
+    console.error(
+      `--duration must be a positive number of seconds (got: ${durationFlag}).`,
+    );
+    process.exit(1);
+  }
+
+  const recordingService = getLiveRecordingService();
   try {
-    const { getDownloadService } =
-      await import("./services/download/download.service.ts");
-    const { recordingTargetFromUrl } =
-      await import("./services/download/recording-toggle.ts");
-    const downloadService = getDownloadService();
-    const config = downloadService.getConfig();
-
-    if (!config.enabled) {
-      console.error(
-        "Downloads are disabled. Enable Download Feature in Settings, then retry.",
-      );
-      process.exit(1);
-    }
-
-    if (!config.directory) {
-      console.error(
-        "No download directory configured. Set Download Directory in Settings.",
-      );
-      process.exit(1);
-    }
-
-    const maxMinutesFlag = cli.flags.maxMinutes;
-    const maxMinutes =
-      typeof maxMinutesFlag === "number" && Number.isFinite(maxMinutesFlag)
-        ? maxMinutesFlag
-        : undefined;
-    const target = recordingTargetFromUrl(targetInput);
-    console.log(`Recording "${target.title}" from ${target.url}...`);
+    const session = await recordingService.start(targetInput, {
+      directory: outputDirFlag || undefined,
+      durationSeconds: durationFlag,
+      name: nameFlag || undefined,
+    });
+    console.log(`⏺ Recording "${session.name}"`);
+    console.log(`  URL: ${session.url}`);
+    console.log(`  Folder: ${session.outputDirectory}`);
     console.log(
-      maxMinutes && maxMinutes > 0
-        ? `Press Ctrl+C to stop (auto-stop after ${maxMinutes} min).`
-        : "Press Ctrl+C to stop.",
+      durationFlag
+        ? `  Stops automatically after ~${durationFlag}s. Ctrl+C stops sooner (file is saved).`
+        : "  Press Ctrl+C to stop and save (again to discard).",
     );
 
-    await downloadService.startRecording(target, { maxMinutes });
-    const recordingDone = downloadService.waitForRecordingEnd();
-
-    const onSigint = (): void => {
-      console.log("\nStopping recording...");
-      void downloadService.stopRecording("user");
-    };
-    process.on("SIGINT", onSigint);
-
-    try {
-      const result = await recordingDone;
-      if (result?.outputPath) {
-        console.log(`\n✓ Saved ${result.outputPath}`);
-        process.exit(0);
+    let stopRequested = false;
+    const onStopSignal = (): void => {
+      if (!stopRequested) {
+        stopRequested = true;
+        console.log("\nStopping recording (finalizing file)...");
+        void recordingService.stop();
+      } else {
+        console.log("\nCancelling recording (discarding partial file)...");
+        void recordingService.cancel().then(() => process.exit(130));
       }
-      console.error(
-        `\n✗ Recording failed: ${result?.error ?? "no audio was captured"}`,
-      );
-      process.exit(1);
+    };
+    process.on("SIGINT", onStopSignal);
+    process.on("SIGTERM", onStopSignal);
+
+    let result;
+    try {
+      result = await session.done;
     } finally {
-      process.off("SIGINT", onSigint);
+      process.off("SIGINT", onStopSignal);
+      process.off("SIGTERM", onStopSignal);
     }
+
+    if (result.status === "cancelled") {
+      console.log("Recording cancelled; partial file discarded.");
+      process.exit(130);
+    }
+    if (result.status === "error") {
+      console.error(`\n✗ Recording failed: ${result.error ?? "unknown error"}`);
+      if (result.filePath) {
+        console.log(`  Partial capture kept: ${result.filePath}`);
+      }
+      process.exit(1);
+    }
+    console.log(
+      `\n✓ Recording saved: ${result.filePath ?? result.outputPath}` +
+        ` (${formatBytes(result.bytes)}, ${result.durationSeconds}s)`,
+    );
+    process.exit(0);
   } catch (error) {
     console.error(
       `\n✗ Recording failed: ${error instanceof Error ? error.message : String(error)}`,

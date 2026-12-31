@@ -212,9 +212,6 @@ export default function Help() {
             <Text color={theme.colors.text}>T</Text> - Trending
             <Text> | </Text>
             <Text color={theme.colors.text}>e</Text> - Explore
-            <Text> | </Text>
-            <Text color={theme.colors.text}>Shift+D</Text> - Record live/radio
-            (while streaming)
           </Text>
         </Box>
 

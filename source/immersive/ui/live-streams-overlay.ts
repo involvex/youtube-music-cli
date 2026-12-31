@@ -12,6 +12,8 @@ export interface LiveStreamsOverlayState {
   selectedIndex: number;
   status: string | null;
   streams: readonly LiveStreamEntry[];
+  /** Built-in stream id currently being recorded, if any (engine-owned). */
+  recordingStreamId: string | null;
 }
 
 export function createLiveStreamsOverlayState(): LiveStreamsOverlayState {
@@ -20,6 +22,7 @@ export function createLiveStreamsOverlayState(): LiveStreamsOverlayState {
     selectedIndex: 0,
     status: null,
     streams: getLiveStreams(),
+    recordingStreamId: null,
   };
 }
 
@@ -27,7 +30,7 @@ export function openLiveStreamsOverlay(state: LiveStreamsOverlayState): void {
   state.active = true;
   state.selectedIndex = 0;
   state.streams = getLiveStreams();
-  state.status = `${state.streams.length} streams · yt-dlp / mpv · Enter play`;
+  state.status = `${state.streams.length} streams · yt-dlp / mpv · Enter play · Ctrl+R record`;
 }
 
 export function closeLiveStreamsOverlay(state: LiveStreamsOverlayState): void {
@@ -58,6 +61,10 @@ export function handleLiveStreamsOverlayInput(
     return "close";
   }
 
+  if (key === "Ctrl+R" || key === "ctrl+r") {
+    return "record";
+  }
+
   const count = state.streams.length;
   if (count === 0) {
     return "none";
@@ -75,10 +82,6 @@ export function handleLiveStreamsOverlayInput(
 
   if (key === "enter") {
     return "play";
-  }
-
-  if (key === "Shift+D") {
-    return "record";
   }
 
   return "none";
@@ -130,7 +133,12 @@ export function renderLiveStreamsOverlay(
     const isSelected = flatIndex === overlay.selectedIndex;
     const marker = isSelected ? ">" : " ";
     const tags = entry.tags.join(", ");
-    const line = truncate(`${marker} ${entry.name} · ${tags}`, boxW - 4);
+    const isRecording = overlay.recordingStreamId === entry.id;
+    const suffix = isRecording ? " ⏺ REC" : "";
+    const line = truncate(
+      `${marker} ${entry.name} · ${tags}${suffix}`,
+      boxW - 4,
+    );
     fb.setText(
       boxX + 2,
       boxY + 2 + i,

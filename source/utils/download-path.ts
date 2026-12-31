@@ -46,12 +46,6 @@ export function getDownloadFormatExtension(format: DownloadFormat): string {
   return normalizeDownloadFormat(format);
 }
 
-/** Compact UTC-local timestamp for recording filenames: YYYYMMDD-HHMMSS. */
-export function formatRecordingTimestamp(date: Date = new Date()): string {
-  const pad = (value: number): string => String(value).padStart(2, "0");
-  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
-}
-
 /**
  * Preferred format first, then the remaining formats in canonical order.
  * Local playback uses this so an existing download in any format is found.

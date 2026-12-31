@@ -345,16 +345,6 @@ export default function Settings() {
     config.set("cacheTtlMinutes", next);
   };
 
-  const cycleCacheEntries = () => {
-    const currentIndex = CACHE_ENTRIES_PRESETS.indexOf(cacheMaxEntries);
-    const next =
-      CACHE_ENTRIES_PRESETS[
-        (currentIndex + 1) % CACHE_ENTRIES_PRESETS.length
-      ] ?? 100;
-    setCacheMaxEntries(next);
-    config.set("cacheMaxEntries", next);
-  };
-
   const cycleRecordingMaxMinutes = () => {
     const currentIndex =
       RECORDING_MAX_MINUTES_PRESETS.indexOf(recordingMaxMinutes);
@@ -365,6 +355,16 @@ export default function Settings() {
       ] ?? 0;
     setRecordingMaxMinutes(next);
     config.set("recordingMaxMinutes", next);
+  };
+
+  const cycleCacheEntries = () => {
+    const currentIndex = CACHE_ENTRIES_PRESETS.indexOf(cacheMaxEntries);
+    const next =
+      CACHE_ENTRIES_PRESETS[
+        (currentIndex + 1) % CACHE_ENTRIES_PRESETS.length
+      ] ?? 100;
+    setCacheMaxEntries(next);
+    config.set("cacheMaxEntries", next);
   };
 
   const toggleLLMEnabled = () => {

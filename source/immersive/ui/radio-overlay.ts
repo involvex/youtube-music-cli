@@ -300,7 +300,7 @@ export function handleRadioOverlayInput(
     return "play";
   }
 
-  if (key === "Shift+D") {
+  if (key === "Ctrl+R" || key === "ctrl+r") {
     return "record";
   }
 

@@ -14,7 +14,6 @@ import { useTerminalTitle } from "../../hooks/useTerminalTitle.ts";
 import { useTheme } from "../../hooks/useTheme.ts";
 import { getConfigService } from "../../services/config/config.service.ts";
 import { getDownloadQueueService } from "../../services/download/download-queue.service.ts";
-import { toggleCurrentStreamRecording } from "../../services/download/recording-toggle.ts";
 import { refreshOfflineState } from "../../services/offline/offline-mode.service.ts";
 import {
   startWindowsMediaKeys,
@@ -328,15 +327,6 @@ function MainLayout() {
   useKeyBinding(resolveKeybinding("SMART_PLAYLISTS"), goToSmartPlaylists);
   useKeyBinding(resolveKeybinding("OFFLINE_QUEUE"), goToOffline);
   useKeyBinding(resolveKeybinding("DOWNLOADS_VIEW"), goToDownloads);
-  useKeyBinding(
-    playerState.playbackMode === "stream" &&
-      (navState.currentView === VIEW.PLAYER || navState.playerMode === "mini")
-      ? resolveKeybinding("RECORD")
-      : [],
-    () => {
-      void toggleCurrentStreamRecording(playerState.currentStation);
-    },
-  );
   useKeyBinding(resolveKeybinding("ACCOUNT_LIBRARY"), goToAccountLibrary);
   useKeyBinding(resolveKeybinding("DETACH"), handleDetach);
   useKeyBinding(resolveKeybinding("REFRESH_NETWORK"), handleNetworkRefresh);

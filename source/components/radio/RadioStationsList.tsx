@@ -4,12 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useKeyBinding } from "../../hooks/useKeyboard.ts";
 import { useKeyboardBlocker } from "../../hooks/useKeyboardBlocker.tsx";
+import { useLiveRecordingStatus } from "../../hooks/useLiveRecordingStatus.ts";
 import { useNavigation } from "../../hooks/useNavigation.ts";
 import { usePlayer } from "../../hooks/usePlayer.ts";
-import { useRecordingStatus } from "../../hooks/useRecordingStatus.ts";
 import { useTerminalSize } from "../../hooks/useTerminalSize.ts";
 import { useTheme } from "../../hooks/useTheme.ts";
-import { toggleCurrentStreamRecording } from "../../services/download/recording-toggle.ts";
 import {
   getRadioFavorites,
   isRadioFavorite,
@@ -23,6 +22,7 @@ import {
   loadRandomStation,
   loadSearchStations,
 } from "../../services/radio-stations/radio-stations.service.ts";
+import { toggleStationRecording } from "../../services/recording/recording-toggle.ts";
 import type { RadioStation } from "../../types/radio-station.types.ts";
 import { RADIO_COUNTRY_OPTIONS } from "../../types/radio-station.types.ts";
 import { truncate } from "../../utils/format.ts";
@@ -105,7 +105,7 @@ function friendlyNetworkError(error: unknown): string {
 export default function RadioStationsList() {
   const { theme } = useTheme();
   const { playStream, state: playerState } = usePlayer();
-  const recording = useRecordingStatus();
+  const recording = useLiveRecordingStatus();
   const { dispatch } = useNavigation();
   const { columns, rows: termRows } = useTerminalSize();
   const builtins = getBuiltinStations();
@@ -369,10 +369,15 @@ export default function RadioStationsList() {
   });
   useKeyBinding(["c"], cycleCountry);
   useKeyBinding(["f"], toggleFavoriteSelected);
-  useKeyBinding(isSearching ? [] : resolveKeybinding("RECORD"), () => {
+  useKeyBinding(isSearching ? [] : resolveKeybinding("RECORD_STREAM"), () => {
+    const row = listRows[effectiveSelectedIndex];
     const station =
-      playerState.playbackMode === "stream" ? playerState.currentStation : null;
-    void toggleCurrentStreamRecording(station).then(setStatus);
+      row?.kind === "station"
+        ? row.station
+        : playerState.playbackMode === "stream"
+          ? playerState.currentStation
+          : null;
+    void toggleStationRecording(station).then(setStatus);
   });
 
   const ITEMS_PER_PAGE = Math.max(5, termRows - 16);
@@ -411,7 +416,7 @@ export default function RadioStationsList() {
         <Text color={theme.colors.dim}> • </Text>
         <Text color={theme.colors.dim}>
           [Enter] Play • [/] Search • [c] Country • [f] Fav • [r] Random •
-          [Shift+D] Record • [Esc/q] Back
+          [Ctrl+Shift+R] Record • [Esc/q] Back
         </Text>
       </Box>
 
@@ -420,8 +425,8 @@ export default function RadioStationsList() {
           <Text color={theme.colors.secondary}>
             Now streaming: {truncate(currentLabel, Math.floor(columns * 0.5))}
           </Text>
-          {recording.isRecording ? (
-            <Text color={theme.colors.accent}> · REC</Text>
+          {recording.active ? (
+            <Text color={theme.colors.accent}> · ⏺ REC</Text>
           ) : null}
         </Box>
       ) : null}

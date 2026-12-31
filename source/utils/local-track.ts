@@ -54,55 +54,6 @@ export function sanitizeDownloadFilename(value: string): string {
   return /^\.+$/.test(cleaned) ? cleaned.replace(/\./g, "_") : cleaned;
 }
 
-/** YouTube watch / youtu.be / music.youtube.com video id, otherwise null. */
-export function extractYoutubeVideoId(input: string): string | null {
-  const trimmed = input.trim();
-  if (/^[\w-]{11}$/.test(trimmed)) {
-    return trimmed;
-  }
-
-  try {
-    const parsed = new URL(trimmed);
-    const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
-    if (host === "youtu.be") {
-      const id = parsed.pathname.split("/").filter(Boolean)[0];
-      return id && /^[\w-]{11}$/.test(id) ? id : null;
-    }
-    if (
-      host === "youtube.com" ||
-      host === "m.youtube.com" ||
-      host === "music.youtube.com"
-    ) {
-      const watchId = parsed.searchParams.get("v");
-      if (watchId && /^[\w-]{11}$/.test(watchId)) {
-        return watchId;
-      }
-    }
-  } catch {
-    return null;
-  }
-
-  return null;
-}
-
-export function getRecordingDestinationPath(
-  title: string,
-  id: string,
-  directory: string,
-  format: DownloadFormat,
-  timestamp: string,
-): string {
-  const recordingsDir = path.join(directory, "Recordings");
-  const titlePart = sanitizeDownloadFilename(title) || "recording";
-  const idPart = sanitizeDownloadFilename(id) || "stream";
-  const stamp = sanitizeDownloadFilename(timestamp) || timestamp;
-  const extension = getDownloadFormatExtension(format);
-  return path.join(
-    recordingsDir,
-    `${titlePart} [${idPart}] ${stamp}.${extension}`,
-  );
-}
-
 export function getTrackDestinationPath(
   track: Track,
   directory: string,

@@ -107,10 +107,9 @@ export interface FavoritesListMessage {
 export interface RecordingStateMessage {
   type: "recording-state";
   isRecording: boolean;
-  startedAt: number | null;
-  title: string | null;
-  sourceId: string | null;
-  outputPath: string | null;
+  startedAt: string | null;
+  name: string | null;
+  filePath: string | null;
   error?: string;
 }
 
@@ -190,9 +189,10 @@ export interface FavoritesToggleMessage {
   track: Track;
 }
 
-/** Start or stop recording the current live/radio stream */
+/** Start or stop recording a live/radio station */
 export interface RecordingToggleMessage {
   type: "recording-toggle";
+  station?: RadioStation;
 }
 
 /** Request the current recording status */

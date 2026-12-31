@@ -109,13 +109,20 @@ export interface Config {
   downloadsEnabled?: boolean;
   downloadDirectory?: string;
   downloadFormat?: DownloadFormat;
-  /** Prefer on-disk downloads over YouTube when a local file exists (default true). */
-  preferLocalPlayback?: boolean;
+  /** Record live streams via yt-dlp (`ymc record`); default true. */
+  recordingsEnabled?: boolean;
+  /**
+   * Folder for live recordings. Defaults to `<configDir>/recordings`, or
+   * `<downloadDirectory>/recordings` when unset but a download folder is set.
+   */
+  recordingDirectory?: string;
   /**
    * Stop a live/radio recording after this many minutes (0 = unlimited).
-   * Applied when a recording starts.
+   * Used when a recording starts without an explicit `--duration`.
    */
   recordingMaxMinutes?: number;
+  /** Prefer on-disk downloads over YouTube when a local file exists (default true). */
+  preferLocalPlayback?: boolean;
   /**
    * Extra mpv CLI args (space-separated, quotes supported).
    * Applied on next spawn. Advanced — conflicting flags can break playback.

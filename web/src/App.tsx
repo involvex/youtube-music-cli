@@ -37,7 +37,7 @@ function App() {
   const [isSearchingRadio, setIsSearchingRadio] = useState(false);
   const [favorites, setFavorites] = useState<Track[]>([]);
   const [isRecording, setIsRecording] = useState(false);
-  const [recordingStartedAt, setRecordingStartedAt] = useState<number | null>(
+  const [recordingStartedAt, setRecordingStartedAt] = useState<string | null>(
     null,
   );
   const [recordingError, setRecordingError] = useState<string | null>(null);
@@ -226,7 +226,11 @@ function App() {
   };
 
   const handleToggleRecording = () => {
-    send({ type: "recording-toggle" });
+    send({
+      type: "recording-toggle",
+      station:
+        playbackMode === "stream" ? (currentStation ?? undefined) : undefined,
+    });
   };
 
   const handleRequestFavorites = () => {

@@ -9,8 +9,6 @@ import {
 } from "react";
 
 import { getDiscordRpcService } from "../services/discord/discord-rpc.service.ts";
-import { setCurrentStreamStation } from "../services/download/current-stream.ts";
-import { getDownloadService } from "../services/download/download.service.ts";
 import { logger } from "../services/logger/logger.service.ts";
 import { getMprisService } from "../services/mpris/mpris.service.ts";
 import { getNotificationService } from "../services/notification/notification.service.ts";
@@ -1965,7 +1963,6 @@ export function PlayerProvider({
     // explicitly (the 'exit' listener then saves). Stop mpv first so it is
     // not orphaned; sync so Windows taskkill completes before exit.
     const handleSignal = (signal: NodeJS.Signals) => {
-      getDownloadService().stopRecordingSync("exit");
       playerService.stop({ sync: true });
       process.exit(signal === "SIGINT" ? 130 : 143);
     };
@@ -2002,18 +1999,6 @@ export function PlayerProvider({
       unsubscribe();
     };
   }, [dispatch]);
-
-  // Stop an in-flight live/radio recording when playback leaves that stream.
-  useEffect(() => {
-    const nextSourceId =
-      state.playbackMode === "stream"
-        ? (state.currentStation?.id ?? null)
-        : null;
-    setCurrentStreamStation(
-      state.playbackMode === "stream" ? state.currentStation : null,
-    );
-    void getDownloadService().stopRecordingIfSourceChanged(nextSourceId);
-  }, [state.playbackMode, state.currentStation]);
 
   // Broadcast state changes to web clients
   useEffect(() => {

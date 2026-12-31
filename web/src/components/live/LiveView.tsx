@@ -17,7 +17,7 @@ interface LiveViewProps {
   onRequestLiveStreams: () => void;
   onSearchRadio: (query: string, countrycode?: string) => void;
   isRecording: boolean;
-  recordingStartedAt: number | null;
+  recordingStartedAt: string | null;
   recordingError: string | null;
   onToggleRecording: () => void;
 }
@@ -55,9 +55,12 @@ export default function LiveView({
     };
   }, [isRecording]);
 
+  const startedMs = recordingStartedAt
+    ? Date.parse(recordingStartedAt)
+    : Number.NaN;
   const elapsedSeconds =
-    isRecording && recordingStartedAt
-      ? Math.max(0, Math.floor((now - recordingStartedAt) / 1000))
+    isRecording && Number.isFinite(startedMs)
+      ? Math.max(0, Math.floor((now - startedMs) / 1000))
       : 0;
   const elapsedLabel = `${Math.floor(elapsedSeconds / 60)}:${String(
     elapsedSeconds % 60,
