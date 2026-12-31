@@ -19,6 +19,10 @@ import path from "node:path";
 
 import { BUILTIN_THEMES, DEFAULT_THEME } from "../../config/themes.config.ts";
 import type { Config } from "../../types/config.types.ts";
+import {
+  DEFAULT_DOWNLOAD_FORMAT,
+  normalizeDownloadFormat,
+} from "../../types/config.types.ts";
 import type { Theme } from "../../types/theme.types.ts";
 // Configuration management service
 import { CONFIG_DIR, CONFIG_FILE } from "../../utils/constants.ts";
@@ -70,7 +74,7 @@ class ConfigService {
       discordRichPresence: false,
       downloadsEnabled: false,
       downloadDirectory: path.join(CONFIG_DIR, "downloads"),
-      downloadFormat: "mp3",
+      downloadFormat: DEFAULT_DOWNLOAD_FORMAT,
       preferLocalPlayback: true,
       showNetworkStatus: true,
       showAlbumArt: true,
@@ -96,6 +100,12 @@ class ConfigService {
     };
   }
 
+  /** Persisted configs predate FLAC/OGG; unknown values fall back to `mp3`. */
+  private withValidDownloadFormat(config: Config): Config {
+    config.downloadFormat = normalizeDownloadFormat(config.downloadFormat);
+    return config;
+  }
+
   load(): Config | null {
     try {
       if (!existsSync(this.configPath)) {
@@ -117,7 +127,10 @@ class ConfigService {
         parsed["maxHistoryEntries"] = 0;
       }
 
-      return { ...this.getDefaultConfig(), ...(parsed as unknown as Config) };
+      return this.withValidDownloadFormat({
+        ...this.getDefaultConfig(),
+        ...(parsed as unknown as Config),
+      });
     } catch (error) {
       console.error(
         "Failed to load config, attempting recovery:",
@@ -158,10 +171,10 @@ class ConfigService {
           }
 
           console.log(`Recovered config from backup: ${file}`);
-          return {
+          return this.withValidDownloadFormat({
             ...this.getDefaultConfig(),
             ...(parsed as unknown as Config),
-          };
+          });
         } catch {
           continue;
         }

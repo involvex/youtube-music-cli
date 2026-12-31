@@ -1,8 +1,15 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 
 import type { DownloadFormat } from "../../types/config.types.ts";
+import { normalizeDownloadFormat } from "../../types/config.types.ts";
 import type {
   Playlist,
   SearchResult,
@@ -45,6 +52,8 @@ export type DownloadProgressInfo = {
 export type DownloadTracksOptions = {
   onProgress?: (info: DownloadProgressInfo) => void;
   signal?: AbortSignal;
+  /** Per-batch format override (download queue snapshot); config otherwise. */
+  format?: DownloadFormat;
 };
 
 export class DownloadCancelledError extends Error {
@@ -99,6 +108,177 @@ function unlinkIfExists(filePath: string): void {
   }
 }
 
+export type FfmpegConvertArgsOptions = {
+  format: DownloadFormat;
+  sourcePath: string;
+  destinationPath: string;
+  metadataArgs: string[];
+  coverPath?: string;
+  /** Base64 `METADATA_BLOCK_PICTURE` for OGG/Vorbis (see below). */
+  oggCoverPictureBase64?: string;
+};
+
+/**
+ * ffmpeg args for one downloaded source file.
+ * - `mp3`: libmp3lame VBR (`-q:a 2`), ID3 tags, cover as attached pic.
+ * - `m4a`: AAC 192k, MP4 tags, cover as attached pic.
+ * - `flac`: lossless FLAC (no bitrate cap), Vorbis comments, cover as attached pic.
+ * - `ogg`: Vorbis (`-q:a 6`), Vorbis comments. ffmpeg's ogg muxer rejects
+ *   video streams entirely, so the cover travels as a base64
+ *   `METADATA_BLOCK_PICTURE` comment instead of an attached-pic stream.
+ */
+export function buildFfmpegConvertArgs(
+  options: FfmpegConvertArgsOptions,
+): string[] {
+  const {
+    format,
+    sourcePath,
+    destinationPath,
+    metadataArgs,
+    coverPath,
+    oggCoverPictureBase64,
+  } = options;
+  const args = ["-y", "-i", sourcePath];
+  const embedCoverStream = format !== "ogg" && Boolean(coverPath);
+  if (embedCoverStream) {
+    args.push("-i", coverPath!, "-map", "0:a:0", "-map", "1:v:0");
+  } else {
+    args.push("-map", "0:a:0", "-vn");
+  }
+
+  switch (format) {
+    case "mp3":
+      args.push("-codec:a", "libmp3lame", "-q:a", "2", ...metadataArgs);
+      break;
+    case "m4a":
+      args.push("-codec:a", "aac", "-b:a", "192k", ...metadataArgs);
+      break;
+    case "flac":
+      args.push("-codec:a", "flac", ...metadataArgs);
+      break;
+    case "ogg":
+      args.push("-codec:a", "libvorbis", "-q:a", "6", ...metadataArgs);
+      if (oggCoverPictureBase64) {
+        args.push(
+          "-metadata",
+          `METADATA_BLOCK_PICTURE=${oggCoverPictureBase64}`,
+        );
+      }
+      break;
+    default: {
+      const exhaustive: never = format;
+      throw new Error(`Unsupported download format: ${String(exhaustive)}`);
+    }
+  }
+
+  if (embedCoverStream) {
+    args.push("-codec:v", "mjpeg", "-disposition:v:0", "attached_pic");
+    if (format === "mp3" || format === "flac") {
+      args.push(
+        "-metadata:s:v",
+        "title=Album cover",
+        "-metadata:s:v",
+        "comment=Cover (front)",
+      );
+    }
+  }
+
+  args.push(destinationPath);
+  return args;
+}
+
+function readJpegDimensions(
+  bytes: Buffer,
+): { width: number; height: number } | null {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+    return null;
+  }
+  let offset = 2;
+  while (offset + 9 <= bytes.length) {
+    if (bytes[offset] !== 0xff) return null;
+    const marker = bytes[offset + 1]!;
+    // Standalone markers (TEM, RST0-7, SOI, EOI) carry no segment length.
+    if (
+      marker === 0x01 ||
+      marker === 0xd8 ||
+      marker === 0xd9 ||
+      (marker >= 0xd0 && marker <= 0xd7)
+    ) {
+      offset += 2;
+      continue;
+    }
+    if (offset + 3 >= bytes.length) return null;
+    const segmentLength = bytes.readUInt16BE(offset + 2);
+    if (segmentLength < 2) return null;
+    const isStartOfFrame =
+      marker >= 0xc0 &&
+      marker <= 0xcf &&
+      marker !== 0xc4 &&
+      marker !== 0xc8 &&
+      marker !== 0xcc;
+    if (isStartOfFrame) {
+      if (segmentLength < 7 || offset + 2 + segmentLength > bytes.length) {
+        return null;
+      }
+      const height = bytes.readUInt16BE(offset + 5);
+      const width = bytes.readUInt16BE(offset + 7);
+      return width > 0 && height > 0 ? { width, height } : null;
+    }
+    offset += 2 + segmentLength;
+  }
+  return null;
+}
+
+function readPngDimensions(
+  bytes: Buffer,
+): { width: number; height: number } | null {
+  const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (bytes.length < 24 || signature.some((byte, i) => bytes[i] !== byte)) {
+    return null;
+  }
+  const width = bytes.readUInt32BE(16);
+  const height = bytes.readUInt32BE(20);
+  return width > 0 && height > 0 ? { width, height } : null;
+}
+
+/**
+ * Build the base64 FLAC PICTURE block (front cover) Vorbis comments expect.
+ * Returns null for unsupported/corrupt artwork — callers then skip the cover
+ * instead of failing the whole download.
+ */
+export function buildOggCoverPictureBase64(coverBytes: Buffer): string | null {
+  let mime: string;
+  let dimensions: { width: number; height: number } | null;
+  if (coverBytes[0] === 0xff && coverBytes[1] === 0xd8) {
+    mime = "image/jpeg";
+    dimensions = readJpegDimensions(coverBytes);
+  } else {
+    mime = "image/png";
+    dimensions = readPngDimensions(coverBytes);
+  }
+  if (!dimensions) return null;
+
+  const uint32 = (value: number): Buffer => {
+    const buffer = Buffer.alloc(4);
+    buffer.writeUInt32BE(value >>> 0, 0);
+    return buffer;
+  };
+  const mimeBytes = Buffer.from(mime, "ascii");
+  const picture = Buffer.concat([
+    uint32(3),
+    uint32(mimeBytes.length),
+    mimeBytes,
+    uint32(0),
+    uint32(dimensions.width),
+    uint32(dimensions.height),
+    uint32(24),
+    uint32(0),
+    uint32(coverBytes.length),
+    coverBytes,
+  ]);
+  return picture.toString("base64");
+}
+
 class DownloadService {
   private ffmpegChecked = false;
   private ffmpegAvailable = false;
@@ -111,7 +291,7 @@ class DownloadService {
     return {
       enabled: this.config.get("downloadsEnabled") ?? false,
       directory: this.config.get("downloadDirectory") ?? "",
-      format: (this.config.get("downloadFormat") ?? "mp3") as DownloadFormat,
+      format: normalizeDownloadFormat(this.config.get("downloadFormat")),
     };
   }
 
@@ -225,7 +405,11 @@ class DownloadService {
       );
     }
 
-    const { directory: configuredDirectory, format } = this.getConfig();
+    const { directory: configuredDirectory, format: configuredFormat } =
+      this.getConfig();
+    const format = options.format
+      ? normalizeDownloadFormat(options.format)
+      : configuredFormat;
     if (!configuredDirectory) {
       throw new Error("No download directory configured.");
     }
@@ -518,47 +702,25 @@ class DownloadService {
     signal: AbortSignal,
   ): Promise<void> {
     const metadataArgs = this.buildMetadataArgs(track);
-    if (format === "mp3") {
-      const args = ["-y", "-i", sourcePath];
-      if (coverPath) {
-        args.push("-i", coverPath, "-map", "0:a:0", "-map", "1:v:0");
-      } else {
-        args.push("-map", "0:a:0", "-vn");
+    let oggCoverPictureBase64: string | undefined;
+    if (format === "ogg" && coverPath) {
+      try {
+        oggCoverPictureBase64 =
+          buildOggCoverPictureBase64(readFileSync(coverPath)) ?? undefined;
+      } catch {
+        // Artwork is best-effort for OGG: never fail the download over it.
+        oggCoverPictureBase64 = undefined;
       }
-
-      args.push("-codec:a", "libmp3lame", "-q:a", "2", ...metadataArgs);
-
-      if (coverPath) {
-        args.push(
-          "-codec:v",
-          "mjpeg",
-          "-disposition:v:0",
-          "attached_pic",
-          "-metadata:s:v",
-          "title=Album cover",
-          "-metadata:s:v",
-          "comment=Cover (front)",
-        );
-      }
-
-      args.push(destinationPath);
-      await this.runProcess("ffmpeg", args, signal);
-      return;
     }
 
-    const args = ["-y", "-i", sourcePath];
-    if (coverPath) {
-      args.push("-i", coverPath, "-map", "0:a:0", "-map", "1:v:0");
-    } else {
-      args.push("-map", "0:a:0", "-vn");
-    }
-
-    args.push("-codec:a", "aac", "-b:a", "192k", ...metadataArgs);
-    if (coverPath) {
-      args.push("-codec:v", "mjpeg", "-disposition:v:0", "attached_pic");
-    }
-
-    args.push(destinationPath);
+    const args = buildFfmpegConvertArgs({
+      format,
+      sourcePath,
+      destinationPath,
+      metadataArgs,
+      coverPath,
+      oggCoverPictureBase64,
+    });
     await this.runProcess("ffmpeg", args, signal);
   }
 

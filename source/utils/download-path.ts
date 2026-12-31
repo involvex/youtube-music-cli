@@ -2,6 +2,12 @@ import { mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import type { DownloadFormat } from "../types/config.types.ts";
+import {
+  DOWNLOAD_FORMATS,
+  normalizeDownloadFormat,
+} from "../types/config.types.ts";
+
 /**
  * Expand ~ / $HOME and resolve to an absolute download directory path.
  * Throws if the input is empty after trim.
@@ -33,4 +39,20 @@ export function ensureDownloadDirectory(input: string): string {
   const normalized = normalizeDownloadDirectory(input);
   mkdirSync(normalized, { recursive: true });
   return normalized;
+}
+
+/** File extension for a download format — today the format name itself. */
+export function getDownloadFormatExtension(format: DownloadFormat): string {
+  return normalizeDownloadFormat(format);
+}
+
+/**
+ * Preferred format first, then the remaining formats in canonical order.
+ * Local playback uses this so an existing download in any format is found.
+ */
+export function orderedDownloadFormats(
+  preferred?: DownloadFormat,
+): DownloadFormat[] {
+  const first = normalizeDownloadFormat(preferred);
+  return [first, ...DOWNLOAD_FORMATS.filter(format => format !== first)];
 }

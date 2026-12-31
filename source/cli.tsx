@@ -115,7 +115,7 @@ const cli = meow(
 	  $ youtube-music-cli sync list                   List locally synced playlists
 
 	⬇️  Download Commands
-	  $ youtube-music-cli download <track-id|youtube-url>  Download a track (yt-dlp resume supported)
+	  $ youtube-music-cli download <track-id|youtube-url>  Download a track (format from Settings: mp3/m4a/flac/ogg)
 	  $ youtube-music-cli download <playlist-id>           Download a saved local playlist
 	  $ youtube-music-cli download --stdin                 Download targets from stdin (one per line)
 
@@ -711,6 +711,9 @@ Usage:
 
 Notes:
   - Requires Downloads enabled and a download directory in Settings
+  - Output format comes from Settings (downloadFormat: mp3, m4a, flac, ogg; default mp3)
+  - FLAC is a lossless container for the YouTube Music stream as delivered —
+    it avoids further lossy encoding but cannot add quality the source lacks
   - Interrupted yt-dlp downloads resume on the next run (--continue)
   - Stream URL / mpv fallbacks restart from scratch
   - Stdin lines may be video ids, YouTube URLs, or saved playlist ids

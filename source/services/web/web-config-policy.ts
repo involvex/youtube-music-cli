@@ -1,4 +1,5 @@
 import type { Config } from "../../types/config.types.ts";
+import { isDownloadFormat } from "../../types/config.types.ts";
 
 /** Safe player/UI settings the web companion may change over WebSocket. */
 export const WEB_REMOTE_CONFIG_KEYS = new Set<keyof Config>([
@@ -25,9 +26,15 @@ export function filterWebRemoteConfig(
 ): Partial<Config> {
   const filtered: Partial<Config> = {};
   for (const [key, value] of Object.entries(updates)) {
-    if (WEB_REMOTE_CONFIG_KEYS.has(key as keyof Config)) {
-      (filtered as Record<string, unknown>)[key] = value;
+    if (!WEB_REMOTE_CONFIG_KEYS.has(key as keyof Config)) {
+      continue;
     }
+    // The web client can pick any supported format (mp3/m4a/flac/ogg) but
+    // must not smuggle an unknown value into the persisted config.
+    if (key === "downloadFormat" && !isDownloadFormat(value)) {
+      continue;
+    }
+    (filtered as Record<string, unknown>)[key] = value;
   }
   return filtered;
 }

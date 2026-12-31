@@ -2,8 +2,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { DownloadFormat } from "../types/config.types.ts";
+import { normalizeDownloadFormat } from "../types/config.types.ts";
 import type { Track } from "../types/youtube-music.types.ts";
 import { CONFIG_DIR } from "./constants.ts";
+import {
+  getDownloadFormatExtension,
+  orderedDownloadFormats,
+} from "./download-path.ts";
 
 export const DOWNLOADS_INDEX_FILE = path.join(
   CONFIG_DIR,
@@ -61,7 +66,8 @@ export function getTrackDestinationPath(
   const titlePart = sanitizeDownloadFilename(track.title) || "track";
   const idPart = sanitizeDownloadFilename(track.videoId) || track.videoId;
   const fileName = `${titlePart} [${idPart}]`;
-  return path.join(directory, artistDir, albumDir, `${fileName}.${format}`);
+  const extension = getDownloadFormatExtension(format);
+  return path.join(directory, artistDir, albumDir, `${fileName}.${extension}`);
 }
 
 /** Pre-videoId layout: `{Title}.{ext}` (no id in filename). */
@@ -75,7 +81,8 @@ export function getLegacyTrackDestinationPath(
   const artistDir = sanitizeDownloadFilename(artist) || "Unknown Artist";
   const albumDir = sanitizeDownloadFilename(album) || "Singles";
   const fileName = sanitizeDownloadFilename(track.title) || track.videoId;
-  return path.join(directory, artistDir, albumDir, `${fileName}.${format}`);
+  const extension = getDownloadFormatExtension(format);
+  return path.join(directory, artistDir, albumDir, `${fileName}.${extension}`);
 }
 
 function firstExistingPath(candidates: string[]): string | null {
@@ -111,13 +118,16 @@ export function resolveLocalTrackPath(
     return null;
   }
 
-  const format = options.downloadFormat ?? "mp3";
-  const otherFormat: DownloadFormat = format === "mp3" ? "m4a" : "mp3";
+  // Configured format first, then every other format (mp3/m4a/flac/ogg) —
+  // a track downloaded before a format switch stays playable offline.
+  const formats = orderedDownloadFormats(
+    normalizeDownloadFormat(options.downloadFormat),
+  );
   const candidates = [
-    getTrackDestinationPath(track, directory, format),
-    getTrackDestinationPath(track, directory, otherFormat),
-    getLegacyTrackDestinationPath(track, directory, format),
-    getLegacyTrackDestinationPath(track, directory, otherFormat),
+    ...formats.map(format => getTrackDestinationPath(track, directory, format)),
+    ...formats.map(format =>
+      getLegacyTrackDestinationPath(track, directory, format),
+    ),
   ];
   return firstExistingPath(candidates);
 }

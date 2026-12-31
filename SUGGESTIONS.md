@@ -269,7 +269,7 @@ This document tracks potential features, enhancements, and improvements for yout
 ### Medium Priority
 
 - Implemented **Download Queue** - Persisted multi-job queue with Ink manager (`Ctrl+Shift+D`): enqueue via Shift+D, reorder pending, cancel/remove, clear finished
-- Partial **Format Options** - MP3 and M4A supported; FLAC, OGG, OPUS not implemented
+- Implemented **Format Options** - MP3, M4A, FLAC, and OGG (Vorbis) supported via `downloadFormat` (default `mp3`); OPUS not implemented
 - Implemented **Download Resume** - yt-dlp `--continue` keeps partial `.source` files across cancel/failure; stream URL and mpv fallbacks restart from scratch
 - Implemented **`ymc download`** - Headless download of a video id, YouTube URL, or saved local playlist id
 - Planned **Live Stream Recording** - Record live streams and radio stations to file via the yt-dlp pipeline

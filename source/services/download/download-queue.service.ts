@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+import { normalizeDownloadFormat } from "../../types/config.types.ts";
 import type {
   DownloadJob,
   DownloadJobProgress,
@@ -10,6 +11,7 @@ import type {
 } from "../../types/download-queue.types.ts";
 import type { Track } from "../../types/youtube-music.types.ts";
 import { CONFIG_DIR } from "../../utils/constants.ts";
+import { getConfigService } from "../config/config.service.ts";
 import { logger } from "../logger/logger.service.ts";
 import {
   type DownloadResult,
@@ -70,7 +72,13 @@ export function parseDownloadQueueFileContent(
   }
 
   const raw = data as Partial<PersistedDownloadQueue>;
-  const jobs = Array.isArray(raw.jobs) ? raw.jobs.filter(isJob) : [];
+  const jobs = Array.isArray(raw.jobs)
+    ? raw.jobs.filter(isJob).map(job => ({
+        ...job,
+        // Jobs queued before FLAC/OGG have no format; unknown values coerce.
+        format: job.format ? normalizeDownloadFormat(job.format) : undefined,
+      }))
+    : [];
 
   return {
     schemaVersion: SCHEMA_VERSION,
@@ -182,6 +190,9 @@ class DownloadQueueService {
       id: createJobId(),
       name: name.trim() || "Download",
       tracks: uniqueTracks.map(track => ({ ...track })),
+      // Snapshot the format so later Settings changes (or a restart) cannot
+      // silently switch an already-queued job to another format.
+      format: normalizeDownloadFormat(getConfigService().get("downloadFormat")),
       status: "pending",
       createdAt: now,
       updatedAt: now,
@@ -389,6 +400,7 @@ class DownloadQueueService {
 
     try {
       const result = await getDownloadService().downloadTracks(job.tracks, {
+        format: job.format,
         onProgress: info => {
           const progress: DownloadJobProgress = {
             current: info.current,
