@@ -4,6 +4,8 @@ Manifests in this tree follow the [WinGet manifest schema 1.28.0](https://github
 
 Immersive Win32 (`ymc-win32.exe`) is **not** part of this package (same as Scoop bundling vs. a minimal WinGet portable).
 
+`Involvex.YoutubeMusicCli` is listed in the [WinGet Community Repository](https://github.com/microsoft/winget-pkgs) (first version merged via [microsoft/winget-pkgs#498870](https://github.com/microsoft/winget-pkgs/pull/498870)), so end users can install it with `winget install Involvex.YoutubeMusicCli` (see [End-user install](#end-user-install) below).
+
 ## Layout
 
 ```text
@@ -36,7 +38,7 @@ pwsh scripts/generate-winget-manifest.ps1 -Tag $tag -InstallerUrl $url -Installe
   -OutputDir "packaging/winget/manifests/i/Involvex/YoutubeMusicCli/$version"
 ```
 
-On each published release, `.github/workflows/winget-manifest.yml` performs the same steps and commits the new version folder to `main`. It does **not** open a PR against `microsoft/winget-pkgs`.
+On each published release, `.github/workflows/winget-manifest.yml` performs the same steps and commits the new version folder to `main`. It does **not** open a PR against `microsoft/winget-pkgs`; submitting a new version folder there remains a manual step (see below).
 
 ### Manual workflow dispatch
 
@@ -48,16 +50,16 @@ gh workflow run "Update WinGet manifests" --ref main -f tag=v0.3.18
 
 Selecting an older tag (e.g. `v0.3.18`) fails with _Workflow does not exist or does not have a workflow_dispatch trigger in this tag_ when that tag was cut before the workflow landed.
 
-## Submit to the WinGet Community Repository (manual)
+## Submit a new version to the WinGet Community Repository (manual)
 
-Do **not** enable auto-submit in CI until the package is listed and you explicitly want PRs on every release.
+The package is already listed (see above). For each new version, submit manually as described below — do not enable auto-submit in CI unless you explicitly want a PR against `microsoft/winget-pkgs` on every release.
 
 ### Prerequisites (Lukas)
 
 1. Fork [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) under your GitHub account (classic PAT with `public_repo` if you use Komac submit later).
 2. Install [Komac](https://github.com/russellbanks/Komac) or [wingetcreate](https://github.com/microsoft/winget-create) on Windows.
 
-### First-time submission
+### Submit a new version
 
 Copy the version folder from this repo into your `winget-pkgs` fork:
 
@@ -85,17 +87,30 @@ winget validate --manifest manifests/i/Involvex/YoutubeMusicCli/<version>
 wingetcreate submit manifests/i/Involvex/YoutubeMusicCli/<version>
 ```
 
-### After the package is accepted
+### After a version is merged
 
 For updates, either:
 
 - Copy the new `<version>` folder from this repository after each release, then `komac submit` / `wingetcreate submit`, or
-- Optionally add [vedantmgoyal9/winget-releaser](https://github.com/vedantmgoyal9/winget-releaser) to a **separate**, reviewed workflow (it always creates a winget-pkgs PR and requires at least one version already merged).
+- Optionally add [vedantmgoyal9/winget-releaser](https://github.com/vedantmgoyal9/winget-releaser) to a **separate**, reviewed workflow (it always creates a winget-pkgs PR; its precondition — at least one version already merged — is now met, but enabling it is still optional).
 
-## End-user install (after winget-pkgs merge)
+## End-user install
+
+`Involvex.YoutubeMusicCli` is officially available in the WinGet Community Repository — the recommended way to install on Windows:
 
 ```powershell
 winget install Involvex.YoutubeMusicCli
 ```
 
-Requires [mpv](https://mpv.io/) and [yt-dlp](https://github.com/yt-dlp/yt-dlp) on `PATH` (install separately, e.g. `winget install mpv` / `winget install yt-dlp` if available).
+Update later with:
+
+```powershell
+winget upgrade Involvex.YoutubeMusicCli
+```
+
+Requires [mpv](https://mpv.io/) (`mpv-player.mpv` in WinGet) and [yt-dlp](https://github.com/yt-dlp/yt-dlp) (`yt-dlp.yt-dlp` in WinGet) on `PATH`; install those separately, e.g.:
+
+```powershell
+winget install mpv-player.mpv
+winget install yt-dlp.yt-dlp
+```

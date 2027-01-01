@@ -71,6 +71,10 @@ Visit [`SUGGESTIONS.md`](SUGGESTIONS.md) for the backlog and [`docs/roadmap.md`]
 <summary><b>Windows</b></summary>
 
 ```bash
+# With WinGet
+winget install mpv-player.mpv
+winget install yt-dlp.yt-dlp
+
 # With Scoop
 scoop install mpv yt-dlp
 
@@ -157,13 +161,19 @@ brew install youtube-music-cli
 
 ### WinGet (Windows)
 
-After the package is accepted in [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs):
+Officially available in the [WinGet Community Repository](https://github.com/microsoft/winget-pkgs) as `Involvex.YoutubeMusicCli` — the recommended way to install on Windows:
 
 ```powershell
 winget install Involvex.YoutubeMusicCli
 ```
 
-Manifests are maintained under `packaging/winget/` in this repository. Until WinGet lists the package, use Scoop, the install script, or GitHub Releases.
+Update later with:
+
+```powershell
+winget upgrade Involvex.YoutubeMusicCli
+```
+
+You still need **mpv** and **yt-dlp** on your `PATH` (see [Installing Prerequisites](#installing-prerequisites)). Source manifests are maintained under `packaging/winget/` in this repository.
 
 ### Scoop (Windows)
 
