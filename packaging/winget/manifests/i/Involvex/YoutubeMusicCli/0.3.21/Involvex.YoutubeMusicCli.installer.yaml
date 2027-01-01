@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: Involvex.YoutubeMusicCli
+PackageVersion: 0.3.21
+InstallerType: portable
+Commands:
+  - ymc
+UpgradeBehavior: install
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/involvex/youtube-music-cli/releases/download/v0.3.21/youtube-music-cli-windows-x64.exe
+    InstallerSha256: 3A1E62ADF34F4EA2A95A82BD05CC93FE525E4D64C226C774A8C8207F40C0923F
+ManifestType: installer
+ManifestVersion: 1.28.0
+
