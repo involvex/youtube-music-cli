@@ -83,7 +83,17 @@ jobs:
             -InstallerUrl "${{ steps.assets.outputs.installer_url }}" `
             -InstallerSha256 "${{ steps.hashes.outputs.installer_sha256 }}" `
             -OutputDir $outDir
-          winget validate --manifest $outDir
+          $validateOutput = winget validate --manifest $outDir 2>&1
+          $validateCode = $LASTEXITCODE
+          $validateOutput | ForEach-Object { Write-Host $_ }
+          if ($validateCode -ne 0 -and (($validateOutput -join "`n") -notmatch 'succeeded with warnings')) {
+            Write-Error "winget validate failed for $outDir (exit $validateCode)"
+            exit 1
+          }
+          if ($validateCode -ne 0) {
+            Write-Host 'Warning-only winget validation; continuing.'
+            $global:LASTEXITCODE = 0
+          }
 
       # Submission to microsoft/winget-pkgs is intentionally manual — see packaging/winget/README.md
       # Optional future automation (disabled): vedantmgoyal9/winget-releaser requires an accepted
