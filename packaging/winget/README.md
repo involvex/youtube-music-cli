@@ -1,6 +1,6 @@
 # WinGet packaging (`Involvex.YoutubeMusicCli`)
 
-Manifests in this tree follow the [WinGet manifest schema 1.6](https://github.com/microsoft/winget-pkgs/tree/master/doc/manifest/schema/1.6.0) multi-file layout. They target the **standalone** Windows x64 CLI binary `youtube-music-cli-windows-x64.exe` from [GitHub Releases](https://github.com/involvex/youtube-music-cli/releases) (`InstallerType: portable`, command alias `ymc`).
+Manifests in this tree follow the [WinGet manifest schema 1.28.0](https://github.com/microsoft/winget-pkgs/tree/master/doc/manifest/schema/1.28.0) multi-file layout. They target the **standalone** Windows x64 CLI binary `youtube-music-cli-windows-x64.exe` from [GitHub Releases](https://github.com/involvex/youtube-music-cli/releases) (`InstallerType: portable`, command alias `ymc`).
 
 Immersive Win32 (`ymc-win32.exe`) is **not** part of this package (same as Scoop bundling vs. a minimal WinGet portable).
 
