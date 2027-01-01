@@ -18,6 +18,9 @@ mpv is the media player used for audio playback.
 **Windows:**
 
 ```bash
+# WinGet
+winget install mpv-player.mpv
+
 # Scoop
 scoop install mpv
 
@@ -51,6 +54,8 @@ yt-dlp extracts audio streams from YouTube.
 **Windows:**
 
 ```bash
+winget install yt-dlp.yt-dlp
+# or
 scoop install yt-dlp
 # or
 choco install yt-dlp
@@ -95,13 +100,19 @@ brew install youtube-music-cli
 
 ### WinGet (Windows)
 
-Once listed in the WinGet Community Repository:
+Officially available in the [WinGet Community Repository](https://github.com/microsoft/winget-pkgs) as `Involvex.YoutubeMusicCli` — the recommended way to install on Windows:
 
 ```powershell
 winget install Involvex.YoutubeMusicCli
 ```
 
-Source manifests live in this repo under `packaging/winget/`. You still need **mpv** and **yt-dlp** on your PATH (see prerequisites). Until WinGet approval, use Scoop or the install scripts below.
+Update later with:
+
+```powershell
+winget upgrade Involvex.YoutubeMusicCli
+```
+
+Source manifests live in this repo under `packaging/winget/`. You still need **mpv** and **yt-dlp** on your `PATH` (see [prerequisites](#prerequisites)).
 
 ### Scoop (Windows)
 
