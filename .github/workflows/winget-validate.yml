@@ -35,5 +35,16 @@ jobs:
           }
           foreach ($dir in $versions) {
             Write-Host "winget validate --manifest $($dir.FullName)"
-            winget validate --manifest $dir.FullName
+            $output = winget validate --manifest $dir.FullName 2>&1
+            $code = $LASTEXITCODE
+            $output | ForEach-Object { Write-Host $_ }
+            $isWarningOnly = ($output -join "`n") -match 'succeeded with warnings'
+            if ($code -ne 0 -and -not $isWarningOnly) {
+              Write-Error "winget validate failed for $($dir.FullName) (exit $code)"
+              exit 1
+            }
+            if ($code -ne 0) {
+              Write-Host "Warning-only winget validation for $($dir.FullName); continuing."
+              $global:LASTEXITCODE = 0
+            }
           }

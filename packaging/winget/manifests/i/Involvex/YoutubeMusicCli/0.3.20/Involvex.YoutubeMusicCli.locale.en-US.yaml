@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 
 PackageIdentifier: Involvex.YoutubeMusicCli
 PackageVersion: 0.3.20
@@ -10,6 +10,7 @@ PackageName: Youtube Music CLI
 PackageUrl: https://github.com/involvex/youtube-music-cli
 License: MIT
 LicenseUrl: https://github.com/involvex/youtube-music-cli/blob/main/LICENSE
+PrivacyUrl: https://github.com/involvex/youtube-music-cli/blob/main/PRIVACY.md
 ShortDescription: Terminal YouTube Music player (TUI) with search, queue, and mpv playback
 Description: |-
   youtube-music-cli is a keyboard-driven terminal UI for YouTube Music. Search tracks, manage a queue, favorites, downloads, and optional web companion UI. Audio plays through mpv; stream extraction uses yt-dlp (install those separately).
@@ -27,4 +28,4 @@ Documentations:
   - DocumentLabel: Getting started
     DocumentUrl: https://involvex.github.io/youtube-music-cli/getting-started
 ManifestType: defaultLocale
-ManifestVersion: 1.6.0
+ManifestVersion: 1.28.0
