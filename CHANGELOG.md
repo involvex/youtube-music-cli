@@ -1,10 +1,15 @@
-## [Unreleased]
+## [0.3.21](https://github.com/involvex/youtube-music-cli/compare/v0.3.20...v0.3.21) (2027-01-01)
+
+### Bug Fixes
+
+- **ci:** tolerate warning-only winget validation for schema 1.28.0 ([b14de32](https://github.com/involvex/youtube-music-cli/commit/b14de32d1699e6126e6ee1f860b55998066d4735))
 
 ### Features
 
-- **cli:** download tracks from stdin with `ymc download --stdin`
-- **radio:** show station Recents in immersive and web Live
-- **recording:** radio and web Live record controls; optional `recordingMaxMinutes` cap
+- **cli:** add download --stdin and radio Recents ([#129](https://github.com/involvex/youtube-music-cli/issues/129)) ([82b8148](https://github.com/involvex/youtube-music-cli/commit/82b814841e3f3c0db6e53118c4cba1defc2d4459))
+- **downloads:** add FLAC and OGG download formats ([#133](https://github.com/involvex/youtube-music-cli/issues/133)) ([452a290](https://github.com/involvex/youtube-music-cli/commit/452a2906844236ad9a359800e51afdc8b844a122))
+- **recording:** record live and radio streams to disk ([369ad5d](https://github.com/involvex/youtube-music-cli/commit/369ad5dede9fe24317deb995c1051e40f1f0898f))
+- **recording:** record live streams via yt-dlp (CLI, Ink, immersive) ([8771b9d](https://github.com/involvex/youtube-music-cli/commit/8771b9d000184533d9ad64011fe74a3cc19c7571))
 
 ## [0.3.20](https://github.com/involvex/youtube-music-cli/compare/v0.3.19...v0.3.20) (2026-12-25)
 
