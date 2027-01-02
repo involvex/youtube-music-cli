@@ -17,6 +17,18 @@ A powerful Terminal User Interface (TUI) music player for YouTube Music
 
 ---
 
+## Promo video
+
+<p align="center">
+  <a href="assets/ymc-promo-16x9.mp4">
+    <img src="assets/ymc-promo-preview.webp" alt="youtube-music-cli promo video preview" width="800">
+  </a>
+</p>
+
+<p align="center">
+  ▶️ <strong>Watch the 22-second promo video (1080p60, with sound)</strong> — <a href="assets/ymc-promo-16x9.mp4"><code>assets/ymc-promo-16x9.mp4</code></a> (1.8 MB). The animated preview plays inline on GitHub; click it for the full video with audio.
+</p>
+
 ## Features
 
 - 🎨 **Beautiful TUI** - Rich terminal interface built with React and Ink
