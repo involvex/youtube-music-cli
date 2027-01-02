@@ -9,6 +9,14 @@ title: Home
 <p align="center">
   <img src="assets/player-preview.gif" alt="youtube-music-cli terminal preview" width="800">
 </p>
+<p align="center">
+    <a href="https://github.com/involvex/youtube-music-cli/blob/main/assets/ymc-promo-16x9.mp4">
+      <img src="https://raw.githubusercontent.com/involvex/youtube-music-cli/main/assets/ymc-promo-preview.webp" alt="youtube-music-cli promo video preview" width="800">
+    </a>
+  </p>
+  <p align="center">
+    ▶️ <strong>Watch the 22-second promo video (1080p60, with sound)</strong> — <a href="https://github.com/involvex/youtube-music-cli/blob/main/assets/ymc-promo-16x9.mp4"><code>ymc-promo-16x9.mp4</code></a> (1.8 MB). The animated preview plays inline; click it for the full video with audio.
+  </p>
   <div class="hero-buttons">
     <a href="{{ '/getting-started' | relative_url }}" class="btn btn-primary">Get Started</a>
     <a href="https://github.com/involvex/youtube-music-cli" class="btn btn-secondary">View on GitHub</a>
